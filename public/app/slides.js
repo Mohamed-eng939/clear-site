@@ -1365,6 +1365,15 @@
       (SL.decks.map(function (d) { return deckCard(d, true); }).join("") || '<p class="hint">No slides yet.</p>') + "</div></div></div>";
   }
   /* student: decks visible to her */
+  function studentDecks(sid) {
+    load();
+    var list = SL.decks;
+    if (sid) {
+      var mine = {}; (A().lessonsList() || []).forEach(function (l) { if (l.student_id === sid && l.cur_lesson_id) mine[l.cur_lesson_id] = 1; });
+      list = list.filter(function (d) { return d.visible_to_students && mine[d.cur_lesson_id]; });
+    }
+    return list;
+  }
   function studentCards(sid) {
     load();
     var list = SL.decks;
@@ -1570,5 +1579,5 @@
       .catch(function (e) { toast("Import failed: " + (e.message || e), true); });
   }
 
-  window.CLEAR_SL = { click: click, panel: panel, teacherPanel: teacherPanel, studentCards: studentCards, load: load, reset: function () { SL.loaded = false; SL.loading = false; SL.decks = []; tried = {}; }, runImports: runImports, pptxBtn: pptxBtn, sweep: sweep };
+  window.CLEAR_SL = { studentDecks: studentDecks, deckCard: function (d) { return deckCard(d, false); }, click: click, panel: panel, teacherPanel: teacherPanel, studentCards: studentCards, load: load, reset: function () { SL.loaded = false; SL.loading = false; SL.decks = []; tried = {}; }, runImports: runImports, pptxBtn: pptxBtn, sweep: sweep };
 })();

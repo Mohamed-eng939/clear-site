@@ -280,7 +280,7 @@
       S.notes = {}; (unwrap(r[5]) || []).forEach(function (n) { S.notes[n.student_id] = n.body; });
     }).then(loadAcademic);
   }
-  function refresh() { return loadAll().then(render); }
+  function refresh() { S.fidx = {}; return loadAll().then(render); }
   function act(promise, okMsg) {
     return Promise.resolve(promise).then(function (res) {
       var data = unwrap(res); if (okMsg) toast(okMsg); return data;
@@ -957,6 +957,49 @@
     if (!list.length) return "";
     return '<div class="files">' + list.map(function (m) { return '<button type="button" class="linkbtn" data-act="openfile" data-id="' + m.id + '">&#128206; ' + esc(m.title) + "</button>"; }).join("") + "</div>";
   }
+
+  /* Slides and files for a student, sectioned by level and then by session (lesson). Level and session names come
+     from the student_file_index function, because students cannot read the plan tables themselves. */
+  var KIND_ORDER = { slides: 0, handout: 1, worksheet: 2, homework: 3, recording: 4, other: 5 };
+  function fileIndex(sid) {
+    S.fidx = S.fidx || {};
+    if (S.fidx[sid] === undefined) {
+      S.fidx[sid] = null;
+      sb.rpc("student_file_index", { p_student: sid }).then(function (r) { S.fidx[sid] = (r && r.data) || []; render(); }, function () { S.fidx[sid] = []; render(); });
+    }
+    return S.fidx[sid];
+  }
+  function sessionBlock(row, decks, mats) {
+    var kind = function (m) { return KIND_ORDER[m.kind] === undefined ? 9 : KIND_ORDER[m.kind]; };
+    mats = mats.slice().sort(function (x, y) { return kind(x) - kind(y) || (x.created_at < y.created_at ? -1 : 1); });
+    return '<div class="sess"><h4><span class="sn">Session ' + row.number + "</span> " + esc(row.title) + '</h4><div class="cards">' +
+      decks.map(function (d) { return window.CLEAR_SL.deckCard(d); }).join("") + mats.map(function (m) { return materialRow(m, false); }).join("") + "</div></div>";
+  }
+  function slidesAndFiles(s, mats, sArg) {
+    var rows = fileIndex(s.id), decks = window.CLEAR_SL ? window.CLEAR_SL.studentDecks(sArg && sArg.id) : [];
+    if (rows === null) return '<p class="hint">Loading your slides and files&hellip;</p>';
+    var byLesson = {}, placed = {};
+    rows.forEach(function (r) { byLesson[r.cur_lesson_id] = r; (r.material_ids || []).forEach(function (id) { placed[id] = 1; }); });
+    var levels = {};
+    rows.forEach(function (r) {
+      var lv = levels[r.level_code] || (levels[r.level_code] = { code: r.level_code, name: r.level_name, pos: r.level_position, sessions: [] });
+      lv.sessions.push(r);
+    });
+    var html = Object.keys(levels).map(function (k) { return levels[k]; }).sort(function (x, y) { return x.pos - y.pos; }).map(function (lv) {
+      var total = 0;
+      var body = lv.sessions.sort(function (x, y) { return x.number - y.number; }).map(function (r) {
+        var dk = decks.filter(function (d) { return d.cur_lesson_id === r.cur_lesson_id; });
+        var ms = mats.filter(function (m) { return (r.material_ids || []).indexOf(m.id) >= 0; });
+        if (!dk.length && !ms.length) return "";
+        total += dk.length + ms.length;
+        return sessionBlock(r, dk, ms);
+      }).join("");
+      return body ? '<section class="lvl"><h3 class="lvh"><span class="lc">' + esc(lv.code) + "</span> " + esc(lv.name) + ' <span class="lcount">' + total + (total === 1 ? " item" : " items") + "</span></h3>" + body + "</section>" : "";
+    }).join("");
+    var loose = mats.filter(function (m) { return !placed[m.id]; });
+    if (loose.length) html += '<section class="lvl"><h3 class="lvh">Other files</h3><div class="cards">' + loose.map(function (m) { return materialRow(m, false); }).join("") + "</div></section>";
+    return html || '<p class="hint">Slides and handouts from your lessons will appear here, grouped by level and session.</p>';
+  }
   function materialRow(m, admin) {
     var ll = m.lesson_id ? lessonLabel(m.lesson_id) : "";
     return '<div class="card"><div class="l1"><span class="t">' + esc(m.title) + '</span><span class="pills"><span class="pill">' + esc(MKINDS[m.kind] || m.kind) + "</span></span></div>" +
@@ -1448,7 +1491,6 @@
     /* the page is split into tabs, so nothing is buried under a long scroll: Home shows what is next, the rest has its own place */
     var mine = S.assignments.filter(function (x) { return x.student_id === s.id; }), todo = mine.filter(function (x) { return x.status === "assigned"; }).length;
     var mats = S.materials.filter(function (m) { return m.student_id === s.id; });
-    var slidesHTML = (window.CLEAR_SL ? window.CLEAR_SL.studentCards(sArg && sArg.id) : "") + (window.CLEAR_MK ? window.CLEAR_MK.studentCard(sArg && sArg.id) : "");
     var owes = !!s.payment_due || pkgs.some(function (p) { return (p.status === "pending" || p.status === "active") && !pkgIsPaid(p); });
     var lessonCard = function (l) {
       return '<div class="card"><div class="l1"><span class="t">' + esc(fmtDT(l.starts_at)) + " Egypt time · " + l.duration_min + ' min</span><span class="pill' + (l.status === "completed" ? " ok" : "") + '">' + esc(LSTATUS[l.status]) + "</span></div>" + (converted(l.starts_at) ? converted(l.starts_at) : "") + lessonFiles(l) +
@@ -1480,7 +1522,7 @@
     } else if (cur === "homework") {
       body = studentHomework(s);
     } else if (cur === "files") {
-      body = slidesHTML + '<div class="sec"><h3>Your materials</h3><div class="cards">' + (mats.map(function (m) { return materialRow(m, false); }).join("") || '<p class="hint">Slides and handouts from your lessons will appear here.</p>') + "</div></div>";
+      body = slidesAndFiles(s, mats, sArg) + (window.CLEAR_MK ? window.CLEAR_MK.studentCard(sArg && sArg.id) : "");
     } else if (cur === "reports") {
       body = '<div><h3 style="margin-bottom:12px">Your reports</h3><div style="display:grid;gap:16px">' + reps.map(function (r) { return reportHTML(r, s); }).join("") + '</div><div class="acts noprint" style="margin-top:12px"><button type="button" class="btn sm" data-act="print">Print or save as PDF</button></div></div>';
     } else if (cur === "billing") {
