@@ -33,11 +33,14 @@
   function load(force) {
     if (SL.loading || (SL.loaded && !force)) return;
     SL.loading = true;
-    A().sb.from("decks").select("id,cur_lesson_id,title,visible_to_students,updated_at,source_file_id").order("created_at").then(function (r) {
+    A().sb.from("decks").select("id,cur_lesson_id,title,visible_to_students,updated_at,source_file_id,owner_teacher_id,source_deck_id").order("created_at").then(function (r) {
       SL.decks = (r && r.data) || []; SL.loaded = true; SL.loading = false; setTimeout(doSweep, 300);
       var h = location.hash; if (A().render && !SL.cur && !SL.show) A().render();
     }, function () { SL.loading = false; SL.loaded = true; });
   }
+  var DCOLS = "id,cur_lesson_id,title,visible_to_students,updated_at,source_file_id,owner_teacher_id,source_deck_id";
+  function isTeacher() { return window.__clear.role && window.__clear.role() === "teacher"; }
+  function copyOf(srcId) { return SL.decks.filter(function (d) { return d.source_deck_id === srcId; })[0]; }
   function deckById(id) { return SL.decks.filter(function (d) { return d.id === id; })[0]; }
 
   /* ------------------------------------------------------------ rendering a slide */
@@ -128,10 +131,11 @@
   /* ------------------------------------------------------------ opening a deck */
   function open(id, mode, startAt) {
     var a = A(), sb = a.sb, d = deckById(id);
+    if (mode === "edit" && isTeacher() && d && !d.owner_teacher_id) { toast("Make your own copy first. The original can only be changed by the academy.", true); return; }
     toast("Opening slides…");
     Promise.all([
       sb.from("decks").select("*").eq("id", id).maybeSingle(),
-      sb.from("deck_assets").select("*").eq("deck_id", id),
+      d && d.source_deck_id ? sb.from("deck_assets").select("*").in("deck_id", [id, d.source_deck_id]) : sb.from("deck_assets").select("*").eq("deck_id", id),
       isStaff() ? sb.from("deck_notes").select("*").eq("deck_id", id).maybeSingle() : Promise.resolve({ data: null })
     ]).then(function (r) {
       if (!r[0].data) throw new Error("These slides are not available.");
@@ -139,6 +143,7 @@
       SL.cur = { id: id, deck: r[0].data, slides: r[0].data.slides || [], notes: (r[2].data && r[2].data.notes) || {}, assets: as, idx: startAt || 0, sel: null, dirty: false, undo: [], mode: mode || "view" };
       if (!SL.cur.slides.length) SL.cur.slides = [blankSlide("Title")];
       mountApp();
+      if (mode === "edit" && r[0].data.owner_teacher_id) toast("You are editing your own copy. The original is never changed.");
       if (mode === "show") startShow();
     }).catch(function (e) { toast(e.message || "Could not open the slides.", true); });
   }
@@ -1343,26 +1348,42 @@
   }
 
   /* ------------------------------------------------------------ lists inside the app */
+  function tname(id) { return window.CLEAR_TC && window.CLEAR_TC.teacherName ? window.CLEAR_TC.teacherName(id) : ""; }
   function deckCard(d, staff) {
-    var h = '<div class="card"><div class="l1"><span class="t">' + E(d.title) + '</span><span class="pills">' + (staff ? (d.visible_to_students ? '<span class="pill ok">Students can view</span>' : '<span class="pill">Hidden from students</span>') : "") + "</span></div><div class=\"acts\" style=\"flex-wrap:wrap\">" +
-      '<button type="button" class="btn sm" data-act="sl_show" data-id="' + d.id + '">&#9654; Slide show</button><button type="button" class="btn sm sec" data-act="sl_view" data-id="' + d.id + '">View</button>' +
-      (staff ? '<button type="button" class="btn sm sec" data-act="sl_edit" data-id="' + d.id + '">Edit</button><button type="button" class="btn sm sec" data-act="sl_vis" data-id="' + d.id + '">' + (d.visible_to_students ? "Hide from students" : "Show to students") + "</button>" : "") +
-      (isAdmin() ? '<button type="button" class="btn sm danger" data-act="sl_del" data-id="' + d.id + '">Delete</button>' : "") + "</div></div>";
-    return h;
+    var admin = isAdmin(), teacher = isTeacher(), isCopy = !!d.owner_teacher_id, mine = copyOf(d.id);
+    var pills = !staff ? "" : isCopy ? '<span class="pill warn">' + (admin ? "Copy by " + E(tname(d.owner_teacher_id) || "a teacher") : "My copy") + "</span>" :
+      admin ? (d.visible_to_students ? '<span class="pill ok">Students can view</span>' : '<span class="pill">Hidden from students</span>') : '<span class="pill">Original, view only</span>';
+    var b = function (cls, act, label) { return '<button type="button" class="btn sm ' + cls + '" data-act="' + act + '" data-id="' + d.id + '">' + label + "</button>"; };
+    var acts = b("", "sl_show", "&#9654; Slide show") + b("sec", "sl_view", "View");
+    if (staff && admin) acts += b("sec", "sl_edit", "Edit") + (isCopy ? b("sec", "sl_promote", "Replace original with this copy") : b("sec", "sl_vis", d.visible_to_students ? "Hide from students" : "Show to students")) + b("danger", "sl_del", "Delete");
+    else if (staff && teacher && !isCopy) acts += mine ? '<button type="button" class="btn sm sec" data-act="sl_edit" data-id="' + mine.id + '">Open my copy</button>' : b("sec", "sl_mkcopy", "Make my copy");
+    else if (staff && teacher && isCopy) acts += b("sec", "sl_edit", "Edit") + b("sec", "sl_reset", "Start again from the original") + b("danger", "sl_delcopy", "Delete my copy");
+    return '<div class="card"><div class="l1"><span class="t">' + E(d.title) + '</span><span class="pills">' + pills + '</span></div><div class="acts" style="flex-wrap:wrap">' + acts + "</div></div>";
+  }
+  /* admin: every teacher copy, and files nobody uses */
+  function copiesPanel() {
+    if (!isAdmin()) return "";
+    load();
+    var list = SL.decks.filter(function (d) { return d.owner_teacher_id; });
+    return '<div class="sec"><h3>Teacher copies of slides</h3><p class="hint">Teachers edit their own copy, never the original. A copy shares the original\'s pictures and audio, so it takes almost no space. Replace the original with a copy to make a teacher\'s improvements official.</p>' +
+      '<div class="cards">' + (list.map(function (d) { var o = SL.decks.filter(function (x) { return x.id === d.source_deck_id; })[0]; return deckCard(d, true).replace("</span></div>", "</span></div><span class=\"hint\">Original: " + E(o ? o.title : "?") + " · edited " + E(String(d.updated_at || "").slice(0, 10)) + "</span>"); }).join("") || '<p class="hint">No teacher copies yet.</p>') + "</div>" +
+      '<div class="acts"><button type="button" class="btn sm sec" data-act="sl_clean">Find and remove unused files</button></div></div>';
   }
   /* admin and teacher: slides of one plan lesson */
   function panel(lessonId) {
     load();
     var list = SL.decks.filter(function (d) { return d.cur_lesson_id === lessonId; });
     return '<div class="sec"><h3>Slides in the browser</h3><p class="hint">View, present and edit slides here. Pictures, animations, transitions and audio can be added in the editor. Students see them only when you choose Show to students and the lesson is linked to one of their lessons.</p><div class="cards">' +
-      (list.map(function (d) { return deckCard(d, true); }).join("") || '<p class="hint">No browser slides for this lesson yet.</p>') + "</div>" +
-      '<div class="acts"><button type="button" class="btn sm" data-act="sl_new" data-id="' + lessonId + '">New blank deck</button></div></div>';
+      (list.filter(function (d) { return !d.owner_teacher_id || isAdmin(); }).map(function (d) { return deckCard(d, true); }).join("") || '<p class="hint">No browser slides for this lesson yet.</p>') + "</div>" +
+      (isAdmin() ? '<div class="acts"><button type="button" class="btn sm" data-act="sl_new" data-id="' + lessonId + '">New blank deck</button></div>' : "") + "</div>";
   }
   /* all decks, for the teacher portal */
   function teacherPanel() {
     load();
-    return '<div class="panel"><div class="sec"><h3>Slides</h3><p class="hint">Open a deck to present it or to edit it.</p><div class="cards">' +
-      (SL.decks.map(function (d) { return deckCard(d, true); }).join("") || '<p class="hint">No slides yet.</p>') + "</div></div></div>";
+    var origs = SL.decks.filter(function (d) { return !d.owner_teacher_id; }), mine = SL.decks.filter(function (d) { return d.owner_teacher_id; });
+    return '<div class="panel"><div class="sec"><h3>Slides</h3><p class="hint">Present any deck. To change slides, press Make my copy and edit your own copy. The original stays as the academy made it.</p><div class="cards">' +
+      (origs.map(function (d) { return deckCard(d, true); }).join("") || '<p class="hint">No slides yet.</p>') + "</div></div>" +
+      (mine.length ? '<div class="sec"><h3>My copies (' + mine.length + " of 10)</h3><div class=\"cards\">" + mine.map(function (d) { return deckCard(d, true); }).join("") + "</div></div>" : "") + "</div>";
   }
   /* student: decks visible to her */
   function studentDecks(sid) {
@@ -1370,9 +1391,9 @@
     var list = SL.decks;
     if (sid) {
       var mine = {}; (A().lessonsList() || []).forEach(function (l) { if (l.student_id === sid && l.cur_lesson_id) mine[l.cur_lesson_id] = 1; });
-      list = list.filter(function (d) { return d.visible_to_students && mine[d.cur_lesson_id]; });
+      list = list.filter(function (d) { return !d.owner_teacher_id && d.visible_to_students && mine[d.cur_lesson_id]; });
     }
-    return list;
+    return list.filter(function (d) { return !d.owner_teacher_id; });
   }
   function studentCards(sid) {
     load();
@@ -1406,13 +1427,46 @@
     if (a === "sl_new") {
       var title = window.prompt("Name for the new deck", "New slides"); if (!title) return true;
       var s = blankSlide(title);
-      A().sb.from("decks").insert({ cur_lesson_id: id, title: title, slides: [s] }).select("id,cur_lesson_id,title,visible_to_students,updated_at,source_file_id").single().then(function (r) {
+      A().sb.from("decks").insert({ cur_lesson_id: id, title: title, slides: [s] }).select(DCOLS).single().then(function (r) {
         if (r.error) { toast(r.error.message, true); return; }
         SL.decks.push(r.data); open(r.data.id, "edit");
       }); return true;
     }
+    if (a === "sl_mkcopy") {
+      A().sb.rpc("make_deck_copy", { p_deck: id }).then(function (r) {
+        if (r.error) { toast(r.error.message, true); return; }
+        return A().sb.from("decks").select(DCOLS).eq("id", r.data).single().then(function (q) {
+          if (q.error) { toast(q.error.message, true); return; }
+          if (!deckById(q.data.id)) SL.decks.push(q.data); open(q.data.id, "edit");
+        });
+      }); return true;
+    }
+    if (a === "sl_reset") {
+      var rc = deckById(id); if (!rc || !window.confirm("Start again from the original? Your changes to this copy will be lost.")) return true;
+      A().sb.rpc("reset_deck_copy", { p_copy: id }).then(function (r) { if (r.error) { toast(r.error.message, true); return; } toast("Your copy is back to the original."); A().render(); }); return true;
+    }
+    if (a === "sl_delcopy") {
+      var cc = deckById(id); if (!cc || !window.confirm("Delete your copy? Pictures or audio you added to it go too. The original is not touched.")) return true;
+      A().sb.from("decks").delete().eq("id", id).select("id").then(function (r) { if (r.error || !r.data || !r.data.length) { toast("Could not delete the copy.", true); return; } SL.decks = SL.decks.filter(function (x) { return x.id !== id; }); toast("Your copy is deleted."); A().render(); }); return true;
+    }
+    if (a === "sl_promote") {
+      var pc = deckById(id), po = pc && deckById(pc.source_deck_id); if (!pc || !window.confirm("Replace the original" + (po ? " \"" + po.title + "\"" : "") + " with this copy? The original's slides are overwritten and the copy is removed.")) return true;
+      A().sb.rpc("promote_deck_copy", { p_copy: id }).then(function (r) { if (r.error) { toast(r.error.message, true); return; } toast("The copy is now the official deck."); SL.loaded = false; load(true); }); return true;
+    }
+    if (a === "sl_clean") {
+      var sbx = A().sb;
+      sbx.rpc("unused_deck_files").then(function (r) {
+        if (r.error) { toast(r.error.message, true); return; }
+        var rows = r.data || [], mb = rows.reduce(function (t, x) { return t + Number(x.size || 0); }, 0) / 1048576;
+        if (!rows.length) { toast("No unused files. Nothing to clean."); return; }
+        if (!window.confirm(rows.length + " unused file" + (rows.length === 1 ? "" : "s") + " (" + mb.toFixed(1) + " MB) are not used by any deck. Remove them for good?")) return;
+        var names = rows.map(function (x) { return x.name; }), p = Promise.resolve();
+        for (var i = 0; i < names.length; i += 50) (function (part) { p = p.then(function () { return sbx.storage.from("materials").remove(part).then(function (q) { if (q.error) throw new Error(q.error.message); }); }); })(names.slice(i, i + 50));
+        p.then(function () { toast("Removed " + rows.length + " files and freed " + mb.toFixed(1) + " MB."); }).catch(function (e) { toast(e.message || "Could not remove the files.", true); });
+      }); return true;
+    }
     if (a === "sl_del") {
-      var dd = deckById(id); if (!dd || !window.confirm("Delete the deck \"" + dd.title + "\" for good?")) return true;
+      var dd = deckById(id), nc = SL.decks.filter(function (x) { return x.source_deck_id === id; }).length; if (!dd || !window.confirm("Delete the deck \"" + dd.title + "\" for good?" + (nc ? " " + nc + " teacher " + (nc === 1 ? "copy" : "copies") + " of it will be deleted too." : ""))) return true;
       A().sb.from("decks").delete().eq("id", id).then(function (r) { if (r.error) { toast(r.error.message, true); return; } SL.decks = SL.decks.filter(function (x) { return x.id !== id; }); toast("Deck deleted."); A().render(); }); return true;
     }
     return false;
@@ -1579,5 +1633,5 @@
       .catch(function (e) { toast("Import failed: " + (e.message || e), true); });
   }
 
-  window.CLEAR_SL = { studentDecks: studentDecks, deckCard: function (d) { return deckCard(d, false); }, click: click, panel: panel, teacherPanel: teacherPanel, studentCards: studentCards, load: load, reset: function () { SL.loaded = false; SL.loading = false; SL.decks = []; tried = {}; }, runImports: runImports, pptxBtn: pptxBtn, sweep: sweep };
+  window.CLEAR_SL = { studentDecks: studentDecks, deckCard: function (d) { return deckCard(d, false); }, click: click, panel: panel, teacherPanel: teacherPanel, copiesPanel: copiesPanel, studentCards: studentCards, load: load, reset: function () { SL.loaded = false; SL.loading = false; SL.decks = []; tried = {}; }, runImports: runImports, pptxBtn: pptxBtn, sweep: sweep };
 })();

@@ -133,6 +133,7 @@
     }).join("");
     return '<div class="panel"><div><h2>Teachers</h2><p class="hint">Freelance teachers. A teacher sees only the students you assign, never their phone, email or payments. Feedback is marked late after ' + FB_HOURS + " hours.</p></div>" +
       '<div class="cards">' + (rows || '<p class="hint">No teachers yet. Add the first one below.</p>') + "</div>" +
+      (window.CLEAR_SL && window.CLEAR_SL.copiesPanel ? window.CLEAR_SL.copiesPanel() : "") +
       '<div class="sec"><h3>Add a teacher</h3><form data-form="tc_add" class="addbox"><div class="fields">' +
       fld("ta1", "Full name", inp("ta1", "full_name", "", "text", " required")) + fld("ta2", "Email (their sign-in)", inp("ta2", "email", "", "email", " required")) +
       fld("ta3", "Phone", inp("ta3", "phone", "")) + fld("ta4", "Start date", inp("ta4", "start_date", "", "date")) +
