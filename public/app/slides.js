@@ -164,7 +164,7 @@
   function appHTML(edit) {
     var c = SL.cur;
     var bar = '<div class="sl-bar"><div class="sl-title"><b>' + E(c.deck.title) + '</b><span class="sl-sub">' + (edit ? "Editing" : "Viewing") + (c.dirty ? " · unsaved changes" : "") + "</span></div><div class=\"sl-bar-acts\">" +
-      '<button type="button" class="btn sm" data-sl="show">&#9654; Slide show</button>' +
+      '<button type="button" class="btn sm" data-sl="show">Slide show</button>' +
       (isStaff() ? (edit ? '<button type="button" class="btn sm sec" data-sl="undo">Undo</button><button type="button" class="btn sm" data-sl="save"' + (c.dirty ? "" : " disabled") + '>Save</button><button type="button" class="btn sm sec" data-sl="view">Done editing</button>'
         : '<button type="button" class="btn sm sec" data-sl="edit">Edit</button>') : "") +
       '<button type="button" class="btn sm sec" data-sl="close">Close</button></div></div>';
@@ -1354,7 +1354,7 @@
     var pills = !staff ? "" : isCopy ? '<span class="pill warn">' + (admin ? "Copy by " + E(tname(d.owner_teacher_id) || "a teacher") : "My copy") + "</span>" :
       admin ? (d.visible_to_students ? '<span class="pill ok">Students can view</span>' : '<span class="pill">Hidden from students</span>') : '<span class="pill">Original, view only</span>';
     var b = function (cls, act, label) { return '<button type="button" class="btn sm ' + cls + '" data-act="' + act + '" data-id="' + d.id + '">' + label + "</button>"; };
-    var acts = b("", "sl_show", "&#9654; Slide show") + b("sec", "sl_view", "View");
+    var acts = b("", "sl_show", "Slide show") + b("sec", "sl_view", "View");
     if (staff && admin) acts += b("sec", "sl_edit", "Edit") + (isCopy ? b("sec", "sl_promote", "Replace original with this copy") : b("sec", "sl_vis", d.visible_to_students ? "Hide from students" : "Show to students")) + b("danger", "sl_del", "Delete");
     else if (staff && teacher && !isCopy) acts += mine ? '<button type="button" class="btn sm sec" data-act="sl_edit" data-id="' + mine.id + '">Open my copy</button>' : b("sec", "sl_mkcopy", "Make my copy");
     else if (staff && teacher && isCopy) acts += b("sec", "sl_edit", "Edit") + b("sec", "sl_reset", "Start again from the original") + b("danger", "sl_delcopy", "Delete my copy");

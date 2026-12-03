@@ -289,7 +289,7 @@ pre.sql{margin:0;background:var(--surface);border:1px solid var(--line);border-r
 .joinbox b{display:block;font:700 18px/1.25 var(--display)}
 .joinbox span{display:block;margin-top:3px;font-size:14px;opacity:.9}
 .joinbox a:not(.btn){color:inherit;text-decoration:underline}
-.joinbox .btn{background:var(--brand);border-color:var(--brand);color:#fff;font-size:16px;padding:12px 22px}
+.joinbox .btn{background:var(--action);border-color:var(--action);color:var(--on-action);font-size:16px;padding:12px 22px}
 .cards .card>p{white-space:pre-line}
 /* student Slides and files: level, then session */
 .arow{background:var(--surface);border:1px solid var(--line);border-radius:var(--r)}
@@ -302,8 +302,8 @@ pre.sql{margin:0;background:var(--surface);border:1px solid var(--line);border-r
 .arow.sess{background:var(--bg,transparent)}
 .arows{display:grid;gap:10px}
 .arow .lcount,.lcount{margin-left:auto;font:600 12px/1 var(--display);color:var(--ink-soft)}
-.lc{background:var(--brand);color:#fff;border-radius:6px;padding:3px 9px;font-size:14px}
-.sn{background:var(--ink);color:#fff;border-radius:5px;padding:2px 8px;font-size:12px}
+.lc{background:var(--action);color:var(--on-action);border-radius:6px;padding:3px 9px;font-size:14px}
+.sn{background:var(--ink);color:var(--surface);border-radius:5px;padding:2px 8px;font-size:12px}
 .stt{font-weight:600}
 .frows{display:grid;gap:8px}
 .frow{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
@@ -336,3 +336,7 @@ pre.sql{margin:0;background:var(--surface);border:1px solid var(--line);border-r
 .clv .lnm small{color:var(--ink-soft);font-size:12px}
 .clv select{min-height:36px}
 .clv-edit{margin:-2px 0 8px;border:1px solid var(--line);border-radius:10px;padding:12px}
+
+/* night mode touch-ups */
+:root[data-theme="dark"] .badge{background:#0e1013;border:1px solid var(--line-strong)}
+input[type="file"]::file-selector-button{background:var(--soft);color:var(--ink);border:1.5px solid var(--line-strong);border-radius:6px;padding:6px 12px;margin-right:12px;font:600 13px/1.2 var(--display);cursor:pointer}

@@ -976,7 +976,7 @@
   function lessonFiles(l) {
     var list = S.materials.filter(function (m) { return m.lesson_id === l.id; });
     if (!list.length) return "";
-    return '<div class="files">' + list.map(function (m) { return '<button type="button" class="linkbtn" data-act="openfile" data-id="' + m.id + '">&#128206; ' + esc(m.title) + "</button>"; }).join("") + "</div>";
+    return '<div class="files">' + list.map(function (m) { return '<button type="button" class="linkbtn" data-act="openfile" data-id="' + m.id + '">' + esc(m.title) + "</button>"; }).join("") + "</div>";
   }
 
   /* Slides and files for a student, sectioned by level and then by session (lesson). Level and session names come
@@ -1531,7 +1531,7 @@
   function hwBody(a, s, mats) {
     var fs = hwFilesFor(a, s, mats), sent = afilesOf(a), open = a.status !== "reviewed";
     return (a.instructions ? "<p>" + clampText("hi" + a.id, a.instructions, 220) + "</p>" : "") +
-      (fs.length ? '<div class="files">' + fs.map(function (m) { return '<button type="button" class="btn sec sm" data-act="openfile" data-id="' + m.id + '">&#128196; Open: ' + esc(m.title) + "</button>"; }).join("") + "</div>" : "") +
+      (fs.length ? '<div class="files">' + fs.map(function (m) { return '<button type="button" class="btn sec sm" data-act="openfile" data-id="' + m.id + '">Open: ' + esc(m.title) + "</button>"; }).join("") + "</div>" : "") +
       (a.status === "reviewed" && a.feedback ? '<div class="receipt"><b>Feedback from your teacher</b>\n' + clampText("hf" + a.id, a.feedback, 240) + "</div>" : "") +
       (sent.length ? '<span class="hint">Files you sent: ' + sent.map(function (f) { return esc(f.name); }).join(", ") + "</span>" : "") +
       (a.sub_text && a.status !== "assigned" ? '<span class="hint">Your answer: ' + clampText("ha" + a.id, a.sub_text, 140) + "</span>" : "") +
@@ -1596,9 +1596,9 @@
     var loose = mats.filter(function (m) { return !placed[m.id]; }).sort(function (x, y) { return kind(x) - kind(y) || (x.created_at < y.created_at ? -1 : 1); });
     var one = built.length + (loose.length ? 1 : 0) === 1;
     var html = built.map(function (b) {
-      return arrowRow("lv:" + b.lv.code, '<span class="fico" aria-hidden="true">&#128193;</span><span class="lc">' + esc(b.lv.code) + "</span><b>" + esc(b.lv.name) + '</b><span class="lcount">' + b.total + (b.total === 1 ? " item" : " items") + "</span>", '<div class="arows">' + b.sess + "</div>", { cls: "fld", open: one });
+      return arrowRow("lv:" + b.lv.code, '<span class="lc">' + esc(b.lv.code) + "</span><b>" + esc(b.lv.name) + '</b><span class="lcount">' + b.total + (b.total === 1 ? " item" : " items") + "</span>", '<div class="arows">' + b.sess + "</div>", { cls: "fld", open: one });
     }).join("");
-    if (loose.length) html += arrowRow("lv:other", '<span class="fico" aria-hidden="true">&#128193;</span><b>Other files</b><span class="lcount">' + loose.length + (loose.length === 1 ? " item" : " items") + "</span>", '<div class="frows">' + loose.map(fileRow).join("") + "</div>", { cls: "fld", open: one });
+    if (loose.length) html += arrowRow("lv:other", '<b>Other files</b><span class="lcount">' + loose.length + (loose.length === 1 ? " item" : " items") + "</span>", '<div class="frows">' + loose.map(fileRow).join("") + "</div>", { cls: "fld", open: one });
     return html ? '<div class="arows">' + html + "</div>" : '<p class="hint">Slides and handouts from your lessons will appear here, in a folder for each level.</p>';
   }
   function reportsTab(s, reps) {
