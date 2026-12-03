@@ -319,3 +319,20 @@ pre.sql{margin:0;background:var(--surface);border:1px solid var(--line);border-r
 .snote span:not(.pill){display:block;font-size:14px;color:var(--ink-soft);margin-top:2px}
 .snote.pend{border-color:var(--warn)}
 .snote.live{border-color:var(--action);background:var(--surface)}
+
+.chks{display:flex;flex-wrap:wrap;gap:8px 18px}
+.chk{display:flex;gap:8px;align-items:center;font-weight:500}
+.chk input{width:18px;height:18px}
+.dgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px 16px}
+.dgrid>div{display:grid;gap:2px;min-width:0}
+.dgrid b{font-weight:600;overflow-wrap:anywhere}
+.driverow{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.inl{display:flex;gap:8px;flex:1;min-width:240px}
+.inl input{flex:1;min-width:0}
+.clvs{display:grid;gap:6px;margin-bottom:10px}
+.clv{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
+.clv .lno{min-width:64px}
+.clv .lnm{flex:1;min-width:140px;display:grid}
+.clv .lnm small{color:var(--ink-soft);font-size:12px}
+.clv select{min-height:36px}
+.clv-edit{margin:-2px 0 8px;border:1px solid var(--line);border-radius:10px;padding:12px}

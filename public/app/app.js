@@ -316,6 +316,7 @@
         return loadAll();
       }).then(function () {
         if (!location.hash || location.hash === "#") location.hash = me.role === "admin" ? "#/students" : "#/me";
+        if (window.CLEAR_CL) window.CLEAR_CL.reset();
         if (window.CLEAR_TC) { window.CLEAR_TC.reset(); if (me.role === "admin" || me.role === "teacher") window.CLEAR_TC.ensure(); }
         if (window.CLEAR_MK) { window.CLEAR_MK.reset(); window.CLEAR_MK.load(); }
         if (window.CLEAR_SL) { window.CLEAR_SL.reset(); window.CLEAR_SL.load(); if (me.role === "admin") window.CLEAR_SL.runImports(); }
@@ -360,7 +361,7 @@
   function shell(inner, current) {
     var admin = me.role === "admin";
     var nav = admin
-      ? [["today", "Today"], ["students", "Students"], ["teachers", "Teachers" + (window.CLEAR_TC && window.CLEAR_TC.badge() ? " (" + window.CLEAR_TC.badge() + ")" : "")], ["lessons", "Lessons"], ["academic", "Clear Academic"], ["placement", "Placement"], ["payments", "Payments"], ["account", "Account"]]
+      ? [["today", "Today"], ["students", "Students"], ["teachers", "Teachers" + (window.CLEAR_TC && window.CLEAR_TC.badge() ? " (" + window.CLEAR_TC.badge() + ")" : "")], ["clients", "Clients"], ["lessons", "Lessons"], ["academic", "Clear Academic"], ["placement", "Placement"], ["payments", "Payments"], ["account", "Account"]]
       : me.role === "teacher" ? [["me", "My teaching"]] : [["me", "My learning"]];
     return '<header class="top"><div class="who">' + logo() + '<span class="label">' + (admin ? "Admin" : me.role === "teacher" ? "Teacher" : "Student") + "</span></div>" +
       '<div class="right"><span class="hint">' + esc(me.email) + '</span><button type="button" class="iconbtn" data-act="theme" aria-label="Switch to ' + (theme() === "dark" ? "light" : "dark") + ' mode">' + (theme() === "dark" ? "&#9728;" : "&#9790;") + '</button><button type="button" class="btn sec sm" data-act="signout">Sign out</button></div></header>' +
@@ -378,6 +379,7 @@
     if (r.name === "" || r.name === "today") html = shell(viewToday(), "today");
     else if (r.name === "lessons") html = shell(viewLessons(), "lessons");
     else if (r.name === "teachers" && window.CLEAR_TC) html = shell(window.CLEAR_TC.view(r), "teachers");
+    else if (r.name === "clients" && window.CLEAR_CL) html = shell(window.CLEAR_CL.view(r), "clients");
     else if (r.name === "academic") html = shell(viewAcademic(r.a || "plan", r.b), "academic");
     else if (r.name === "preview" && r.a && byId(S.students, r.a)) html = shell(previewBar(byId(S.students, r.a)) + viewMe(byId(S.students, r.a)), "students");
     else if (r.name === "mock" && window.CLEAR_MK) html = shell(window.CLEAR_MK.view(r.a), "students");
@@ -2444,6 +2446,7 @@
     if (window.CLEAR_PL && window.CLEAR_PL.change(t, ch)) return;
     if (window.CLEAR_MK && window.CLEAR_MK.change(t, ch)) return;
     if (window.CLEAR_TC && window.CLEAR_TC.change(t, ch)) return;
+    if (window.CLEAR_CL && window.CLEAR_CL.change(t, ch)) return;
     if (academicChange(t, ch)) return;
     if (ch === "viewtz") { UI.viewTz = t.value; try { localStorage.setItem("clear-viewtz", t.value); } catch (e) { /* storage blocked */ } return render(); }
     if (ch === "schedpkg") {
@@ -2489,6 +2492,7 @@
     if (window.CLEAR_PL && window.CLEAR_PL.click(a, id, v, b)) return;
     if (window.CLEAR_MK && window.CLEAR_MK.click(a, id, v, b)) return;
     if (window.CLEAR_TC && window.CLEAR_TC.click(a, id, v, b)) return;
+    if (window.CLEAR_CL && window.CLEAR_CL.click(a, id, v, b)) return;
     if (window.CLEAR_SL && window.CLEAR_SL.click(a, id, v, b)) return;
     if (academicClick(a, id, v)) return;
     if (a === "lmark") {
@@ -2613,6 +2617,7 @@
     if (window.CLEAR_PL && window.CLEAR_PL.submit(kind, id, d, done, form)) return;
     if (window.CLEAR_MK && window.CLEAR_MK.submit(kind, id, d, done, form)) return;
     if (window.CLEAR_TC && window.CLEAR_TC.submit(kind, id, d, done, form)) return;
+    if (window.CLEAR_CL && window.CLEAR_CL.submit(kind, id, d, done, form)) return;
     if (academicSubmit(kind, id, d, done)) return;
     if (kind === "addstudent") {
       act(sb.from("students").insert({ full_name: d.full_name, email: nul(d.email), phone: joinPhone(d.dial, d.phone_local), country: nul(d.country), program: nul(d.program), status: d.status, goal: nul(d.goal) }).select().single(), "Student added.")
@@ -2708,6 +2713,6 @@
   /* ------------------------------------------------------------ start */
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
   window.__clear = { esc: esc, priceFor: priceFor, role: function () { return me && me.role === "admin" && previewing() ? "student" : me && me.role; }, realRole: function () { return me && me.role; }, previewing: previewing, api: function () {
-    return { sb: sb, startSession: openStartSession, students: function () { return S.students; }, esc: esc, toast: toast, role: function () { return me && me.role; }, zonedToMs: zonedToMs, addDays: addDays, EG: EG, dayKey: dayKey, activePackage: activePackage, lessonsList: function () { return S.lessons; }, act: act, ask: ask, unwrap: unwrap, fmtDT: fmtDT, render: render, refresh: refresh, nul: nul, logo: logo, cfgUrl: function () { return window.CLEAR_CONFIG.url; } };
+    return { sb: sb, arrowRow: arrowRow, foldOpen: foldOpen, clampText: clampText, startSession: openStartSession, students: function () { return S.students; }, esc: esc, toast: toast, role: function () { return me && me.role; }, zonedToMs: zonedToMs, addDays: addDays, EG: EG, dayKey: dayKey, activePackage: activePackage, lessonsList: function () { return S.lessons; }, act: act, ask: ask, unwrap: unwrap, fmtDT: fmtDT, render: render, refresh: refresh, nul: nul, logo: logo, cfgUrl: function () { return window.CLEAR_CONFIG.url; } };
   } };
 })();
