@@ -219,7 +219,7 @@
 
   /* ------------------------------------------------------------ state */
   var sb = null, session = null, me = null;
-  var S = { students: [], packages: [], payments: [], lessons: [], reports: [], notes: {}, settings: null, materials: [], academicReady: false, cur_levels: [], cur_lessons: [], cur_files: [], cur_sources: [], afiles: [], assignments: [] };
+  var S = { students: [], packages: [], payments: [], clientPays: [], lessons: [], reports: [], notes: {}, settings: null, materials: [], academicReady: false, cur_levels: [], cur_lessons: [], cur_files: [], cur_sources: [], afiles: [], assignments: [] };
   var UI = { tab: "link", filter: "all", q: "", add: false, receipts: {}, draft: null, sent: "", sched: null };
   var root = null;
 
@@ -271,8 +271,10 @@
       t("students", { col: "created_at", asc: false }), t("packages", { col: "created_at", asc: false }), t("payments", { col: "created_at", asc: false }),
       t("lessons", { col: "starts_at", asc: true }), t("reports", { col: "created_at", asc: false }), t("student_notes"),
       admin ? t("settings") : Promise.resolve({ data: [], error: null }),
-      t("materials", { col: "created_at", asc: false })
+      t("materials", { col: "created_at", asc: false }),
+      admin ? Promise.all([sb.from("client_payments").select("*"), sb.from("client_deals").select("id,client_id,title,currency,service"), sb.from("clients").select("id,name,contact_name,contact_email,contact_phone")]).catch(function () { return []; }) : Promise.resolve([])
     ]).then(function (r) {
+      try { S.clientPays = clientPayList(r[8]); } catch (e) { S.clientPays = []; }
       S.settings = (unwrap(r[6]) || [])[0] || null;
       S.materials = unwrap(r[7]) || [];
       S.students = unwrap(r[0]) || []; S.packages = unwrap(r[1]) || []; S.payments = unwrap(r[2]) || [];
@@ -280,6 +282,21 @@
       S.notes = {}; (unwrap(r[5]) || []).forEach(function (n) { S.notes[n.student_id] = n.body; });
     }).then(loadAcademic);
   }
+  /* money received from academies (clients) is income too, with its own receipt */
+  function clientPayList(rs) {
+    if (!rs || rs.length < 3) return [];
+    var pays = unwrap(rs[0]) || [], deals = {}, cls = {};
+    (unwrap(rs[1]) || []).forEach(function (d) { deals[d.id] = d; }); (unwrap(rs[2]) || []).forEach(function (c) { cls[c.id] = c; });
+    return pays.map(function (p) {
+      var d = deals[p.deal_id] || {}, c = cls[d.client_id] || {};
+      return { id: p.id, kind: "client", amount: p.amount, currency: d.currency || "USD", method: METHOD_NAMES[p.method] || p.method || "Not stated", reference: p.reference, paid_on: p.paid_on, receipt_no: p.receipt_no, created_at: p.created_at, egp_rate: null,
+        client_id: d.client_id, client_name: c.name || "Client", client: c, deal_title: d.title || "", note: p.note };
+    });
+  }
+  var METHOD_NAMES = { bank_transfer: "Bank transfer", instapay: "InstaPay", paypal: "PayPal", cash: "Cash", other: "Other" };
+  /* students' and clients' payments together; other currencies are listed but not added into totals */
+  function allPays() { return S.payments.concat(S.clientPays || []); }
+  function countable(p) { return p.currency === "USD" || p.currency === "EGP"; }
   function refresh() { S.fidx = {}; return loadAll().then(render); }
   function act(promise, okMsg) {
     return Promise.resolve(promise).then(function (res) {
@@ -435,7 +452,7 @@
     var awaiting = S.packages.filter(function (p) { return p.status !== "cancelled" && p.status !== "expired" && !pkgIsPaid(p); }).length;
     var lw = S.lessons.filter(function (l) { var d = new Date(l.starts_at); return l.status === "scheduled" && d >= now && d <= wk; }).length;
     var usd = 0, egp = 0, all = 0;
-    S.payments.forEach(function (p) { if ((p.paid_on || "").slice(0, 7) === mo) { all += egpOf(p); if (p.currency === "EGP") egp += Number(p.amount); else usd += Number(p.amount); } });
+    allPays().forEach(function (p) { if (countable(p) && (p.paid_on || "").slice(0, 7) === mo) { all += egpOf(p); if (p.currency === "EGP") egp += Number(p.amount); else usd += Number(p.amount); } });
     return { active: active, awaiting: awaiting, lw: lw, usd: usd, egp: egp, all: all };
   }
   function statusPill(st) { return '<span class="pill' + (st === "active" ? " ok" : st === "lead" || st === "test" ? " warn" : "") + '">' + esc(STATUS[st] || st) + "</span>"; }
@@ -661,7 +678,9 @@
 
   /* ---- designed receipt: on screen, as PDF (print) and as an image */
   function payContext(id) {
-    var p = byId(S.payments, id); if (!p) return null;
+    var p = byId(S.payments, id), cp = !p && byId(S.clientPays || [], id);
+    if (cp) { var cc = cp.client || {}; return { p: cp, pkg: null, client: true, s: { id: cp.client_id, full_name: cp.client_name, greet: cc.contact_name, email: cc.contact_email, phone: cc.contact_phone } }; }
+    if (!p) return null;
     return { p: p, s: byId(S.students, p.student_id), pkg: byId(S.packages, p.package_id) };
   }
   function prettyDate(d) { try { return new Date(d + "T00:00:00").toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" }); } catch (e) { return d; } }
@@ -674,7 +693,7 @@
     return "Balance remaining " + money(Math.round(left * 100) / 100, p.currency);
   }
   function receiptRows(c) {
-    var rows = [["Received from", c.s ? c.s.full_name : "Student"], ["Program", c.pkg ? pkgLabel(c.pkg) : "-"], ["Date", prettyDate(c.p.paid_on)],
+    var rows = [["Received from", c.s ? c.s.full_name : "Student"], c.client ? ["For", c.p.deal_title || "Services"] : ["Program", c.pkg ? pkgLabel(c.pkg) : "-"], ["Date", prettyDate(c.p.paid_on)],
       ["Method", c.p.method + (c.p.reference ? " · " + c.p.reference : "")]];
     var bn = balanceNote(c.p, c.pkg); if (bn) rows.push(["Package", bn]);
     return rows;
@@ -695,7 +714,7 @@
   function viewReceipt(id) {
     var c = payContext(id), admin = me.role === "admin";
     if (!c || !c.s) return '<div class="empty" style="margin-top:20px"><b>Receipt not found</b><button type="button" class="btn sec sm" data-act="go" data-v="' + (admin ? "payments" : "me") + '">Back</button></div>';
-    var bar = '<div class="acts noprint" style="margin:18px 0"><button type="button" class="btn sec sm" data-act="' + (admin ? "open" : "go") + '" data-id="' + c.s.id + '" data-v="me">' + (admin ? "Back to " + esc(c.s.full_name) : "Back") + "</button>" +
+    var bar = '<div class="acts noprint" style="margin:18px 0"><button type="button" class="btn sec sm" data-act="' + (c.client ? "cl_open" : admin ? "open" : "go") + '" data-id="' + c.s.id + '" data-v="me">' + (admin ? "Back to " + esc(c.s.full_name) : "Back") + "</button>" +
       '<button type="button" class="btn sm" data-act="print">Save as PDF</button><button type="button" class="btn sm" data-act="dlpng" data-id="' + id + '">Download image</button><button type="button" class="btn sec sm" data-act="copyr" data-id="' + id + '">Copy as text</button></div>' +
       '<p class="hint noprint" style="margin:-6px 0 14px">Save as PDF opens the print window. Choose "Save as PDF" as the printer. The image is ready to send on WhatsApp.</p>';
     return bar + (admin ? thanksBox(c, id) : "") + receiptCard(c);
@@ -793,7 +812,7 @@
   }
   function receiptFileName(c, ext) { return c.p.receipt_no + "-" + c.s.full_name.replace(/[^\w]+/g, "-") + "." + ext; }
   function thanksText(c, lang) {
-    var s = c.s, p = c.p, pkg = c.pkg, ar = lang === "ar", first = String(s.full_name || "").split(/\s+/)[0] || "";
+    var s = c.s, p = c.p, pkg = c.pkg, ar = lang === "ar", first = String(s.greet || s.full_name || "").split(/\s+/)[0] || "";
     var pr = pkg ? (PRICES[pkg.program] || {}) : {}, prog = ar ? pr.ar : pr.name;
     var bn = balanceNote(p, pkg), full = /paid in full/i.test(bn), left = bn.replace(/^Balance remaining /, "");
     var L = ar ? [
@@ -1293,12 +1312,13 @@
   }
 
   /* ------------------------------------------------------------ admin: payments ledger */
+  function payWho(p) { return p.kind === "client" ? '<a href="#/clients/' + p.client_id + '">' + esc(p.client_name) + '</a> <span class="pill">Academy</span>' : '<a href="#/students/' + p.student_id + '">' + esc(studentName(p.student_id)) + "</a>"; }
   function viewLedger() {
-    var pays = S.payments.slice().sort(function (a, b) { return a.created_at < b.created_at ? 1 : -1; });
-    var usd = 0, egp = 0, all = 0; pays.forEach(function (p) { all += egpView(p); if (p.currency === "EGP") egp += Number(p.amount); else usd += Number(p.amount); });
+    var pays = allPays().sort(function (a, b) { return a.created_at < b.created_at ? 1 : -1; });
+    var usd = 0, egp = 0, all = 0, other = []; pays.forEach(function (p) { if (!countable(p)) { other.push(money(p.amount, p.currency)); return; } all += egpView(p); if (p.currency === "EGP") egp += Number(p.amount); else usd += Number(p.amount); });
     var usdAsEgp = all - egp;
     var rows = pays.map(function (p) {
-      return '<div class="lrow" style="grid-template-columns:110px minmax(0,1fr) auto"><span class="tm">' + esc(p.receipt_no) + '</span><span><a href="#/students/' + p.student_id + '">' + esc(studentName(p.student_id)) + '</a><br><span class="sub">' + esc(p.paid_on) + " · " + esc(p.method) + (p.reference ? " · " + esc(p.reference) : "") + '</span></span><span style="text-align:right"><b>' + money(p.amount, p.currency) + "</b>" +
+      return '<div class="lrow" style="grid-template-columns:110px minmax(0,1fr) auto"><span class="tm">' + esc(p.receipt_no) + "</span><span>" + payWho(p) + '<br><span class="sub">' + esc(p.paid_on) + " · " + esc(p.method) + (p.kind === "client" && p.deal_title ? " · " + esc(p.deal_title) : "") + (p.reference ? " · " + esc(p.reference) : "") + '</span></span><span style="text-align:right"><b>' + money(p.amount, p.currency) + "</b>" +
         (p.currency === "USD" && egpView(p) ? '<br><span class="sub">about ' + money(egpView(p), "EGP") + "</span>" : "") +
         '<br><button type="button" class="linkbtn sub" data-act="openreceipt" data-id="' + p.id + '">Receipt</button></span></div>';
     }).join("");
@@ -1306,12 +1326,13 @@
       '<div><span class="label">Received in EGP</span><b>' + money(egp, "EGP") + "</b></div>" +
       '<div><span class="label">Total in EGP</span><b>' + money(all, "EGP") + "</b><small>" + (UI.payToday ? "USD converted at today's rate" : "USD converted at the rate of each payment") + "</small></div>" +
       '<div><span class="label">Receipts issued</span><b>' + pays.length + "</b></div></div>" +
-      (pays.length ? '<div class="acts" style="margin-bottom:12px"><button type="button" class="btn sec sm" data-act="csv">Download as CSV</button></div><div class="list">' + rows + "</div>" : '<div class="empty"><b>No payments yet</b>Record a payment from a student\'s package.</div>');
+      (other.length ? '<p class="hint">Also received in other currencies, not added to the totals above: ' + esc(other.join(" · ")) + ".</p>" : "") +
+      (pays.length ? '<div class="acts" style="margin-bottom:12px"><button type="button" class="btn sec sm" data-act="csv">Download as CSV</button></div><div class="list">' + rows + "</div>" : '<div class="empty"><b>No payments yet</b>Record a payment from a student\'s package or an academy\'s deal.</div>');
   }
   function exportCsv() {
     var head = ["receipt_no", "paid_on", "student", "amount", "currency", "egp_rate", "egp_equivalent", "method", "reference"];
-    var lines = [head.join(",")].concat(S.payments.map(function (p) {
-      return [p.receipt_no, p.paid_on, studentName(p.student_id), p.amount, p.currency, p.egp_rate || "", egpOf(p) || "", p.method, p.reference || ""].map(function (v) { return '"' + String(v).replace(/"/g, '""') + '"'; }).join(",");
+    var lines = [head.join(",")].concat(allPays().map(function (p) {
+      return [p.receipt_no, p.paid_on, p.kind === "client" ? p.client_name + " (academy)" : studentName(p.student_id), p.amount, p.currency, p.egp_rate || "", egpOf(p) || "", p.method, p.reference || ""].map(function (v) { return '"' + String(v).replace(/"/g, '""') + '"'; }).join(",");
     }));
     download("clear-payments-" + todayStr() + ".csv", lines.join("\n"), "text/csv");
   }

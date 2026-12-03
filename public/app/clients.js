@@ -63,7 +63,7 @@
   }
   function reload() { C.loaded = false; load(true); }
   function reset() { C.loaded = false; C.loading = false; C.clients = []; C.deals = []; C.levels = []; C.pays = []; C.newDeal = {}; }
-  function save(p, msg, done) { return A().act(p, msg).then(function () { reload(); }).then(done, done); }
+  function save(p, msg, done) { return A().act(p, msg).then(function () { reload(); return A().refresh ? A().refresh() : null; }).then(done, done); }
 
   /* ------------------------------------------------------------ list */
   function clientForm(c) {
@@ -211,9 +211,9 @@
       (got > tot && tot ? '<p class="hint" style="color:var(--warn)">More has been received than the agreed total. Check the payments below.</p>' : "") +
       (ls.length && loose > 0 ? '<p class="hint">' + E(money(loose, cur)) + " was paid without choosing a level (an advance). Pick a level next to it to count it toward that level.</p>" : "") +
       (ps.length ? '<div class="frows">' + ps.map(function (p) {
-        return '<div class="frow"><span class="fn"><b>' + E(money(p.amount, cur)) + "</b><small>" + E(day(p.paid_on)) + (p.method ? " · " + E(METHODS[p.method] || p.method) : "") + (p.reference ? " · " + E(p.reference) : "") + (p.note ? " · " + E(p.note) : "") + "</small></span>" +
+        return '<div class="frow"><span class="fn"><b>' + E(money(p.amount, cur)) + "</b><small>" + E(p.receipt_no || "") + " · " + E(day(p.paid_on)) + (p.method ? " · " + E(METHODS[p.method] || p.method) : "") + (p.reference ? " · " + E(p.reference) : "") + (p.note ? " · " + E(p.note) : "") + "</small></span>" +
           (ls.length ? '<select aria-label="Counts toward" data-change="cl_paylvl" data-id="' + p.id + '"><option value="">Whole deal</option>' + ls.map(function (l) { return '<option value="' + l.id + '"' + (p.level_id === l.id ? " selected" : "") + ">Level " + l.number + "</option>"; }).join("") + "</select>" : pill(lvName(p.level_id))) +
-          '<button type="button" class="btn danger sm" data-act="cl_delpay" data-id="' + p.id + '">Delete</button></div>';
+          '<button type="button" class="btn sec sm" data-act="openreceipt" data-id="' + p.id + '">Receipt</button><button type="button" class="btn danger sm" data-act="cl_delpay" data-id="' + p.id + '">Delete</button></div>';
       }).join("") + "</div>" : '<p class="hint">No payments recorded yet.</p>') +
       A().arrowRow("cl:pay:" + d.id, "<b>Record a payment</b>", '<form data-form="cl_addpay" data-id="' + d.id + '" class="addbox"><div class="fields">' +
         fld("pa" + d.id, "Amount (" + cur + ")", inp("pa" + d.id, "amount", "", "number", ' required min="0.01" step="0.01"')) + fld("pd" + d.id, "Paid on", inp("pd" + d.id, "paid_on", today(), "date", " required")) +
