@@ -71,7 +71,6 @@
   function pvSheets(sid) {
     if (!MK.pv[sid]) {
       var real = MK.sheets.filter(function (x) { return x.student_id === sid; }).map(function (x) { return { id: "pv-" + x.id, student_id: sid, title: x.title + " (practice copy)", answers: {}, submitted: {}, __pv: true }; });
-      if (!real.length && MK.keys[0]) real = [{ id: "pv-demo", student_id: sid, title: MK.keys[0].title + " (practice copy)", answers: {}, submitted: {}, __pv: true }];
       MK.pv[sid] = real;
     }
     return MK.pv[sid];

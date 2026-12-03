@@ -105,6 +105,7 @@
           fld("mt" + l.id, "What you covered (the student sees this)", ta("mt" + l.id, "summary", "", 60), true) +
           '</div><div class="acts" style="margin-top:8px"><button class="btn sm" type="submit">Save</button></div></form>';
       }
+      if (l.status === "scheduled" && !past) h += '<div class="acts"><button type="button" class="btn sm" data-act="tc_start" data-id="' + l.id + '">' + (l.meeting_url ? "Session link shared · change" : "Start my session") + "</button></div>";
     } else h += '<span class="hint">' + E(l.duration_min) + " min" + (l.topic ? " · " + E(l.topic) : "") + "</span>";
     return h + "</div>";
   }
@@ -277,6 +278,7 @@
     var sb = A().sb;
     if (a === "tc_open_t") { location.hash = "#/teachers/" + id; return true; }
     if (a === "tc_back") { location.hash = "#/teachers"; return true; }
+    if (a === "tc_start") { var sl = byId(T.lessons, id); if (sl) A().startSession(sl, studentName(sl.student_id), reload); return true; }
     if (a === "tc_open") {
       var w = window.open("", "_blank");
       sb.storage.from("materials").createSignedUrl(v, 300).then(function (r) {

@@ -404,7 +404,7 @@
         var cl = l.cur_lesson_id ? byId(S.cur_lessons, l.cur_lesson_id) : null;
         kit = cl ? '<span class="pill ' + (cl.status === "ready" ? "ok" : "warn") + '">Kit: ' + esc(cl.status) + "</span>" : '<span class="pill warn">No kit linked</span>';
       }
-      return '<div class="lrow"><span class="tm">' + esc(fmtDT(l.starts_at)) + '</span><span><a href="#/students/' + l.student_id + '">' + esc(studentName(l.student_id)) + '</a><br><span class="sub">' + esc(l.topic || "No topic yet") + " · " + l.duration_min + ' min</span></span><span class="pills">' + kit + "</span></div>";
+      return '<div class="lrow"><span class="tm">' + esc(fmtDT(l.starts_at)) + '</span><span><a href="#/students/' + l.student_id + '">' + esc(studentName(l.student_id)) + '</a><br><span class="sub">' + esc(l.topic || "No topic yet") + " · " + l.duration_min + ' min</span></span><span class="pills">' + kit + '<button type="button" class="btn sm" data-act="startsess" data-id="' + l.id + '">' + (safeUrl(l.meeting_url) ? "Link shared · change" : "Start my session") + "</button></span></div>";
     }).join("");
     var hw = S.academicReady ? S.assignments.filter(function (a) { return a.status === "submitted"; }) : [];
     var hrows = hw.map(function (a) {
@@ -969,37 +969,6 @@
     }
     return S.fidx[sid];
   }
-  function sessionBlock(row, decks, mats) {
-    var kind = function (m) { return KIND_ORDER[m.kind] === undefined ? 9 : KIND_ORDER[m.kind]; };
-    mats = mats.slice().sort(function (x, y) { return kind(x) - kind(y) || (x.created_at < y.created_at ? -1 : 1); });
-    return '<div class="sess"><h4><span class="sn">Session ' + row.number + "</span> " + esc(row.title) + '</h4><div class="cards">' +
-      decks.map(function (d) { return window.CLEAR_SL.deckCard(d); }).join("") + mats.map(function (m) { return materialRow(m, false); }).join("") + "</div></div>";
-  }
-  function slidesAndFiles(s, mats, sArg) {
-    var rows = fileIndex(s.id), decks = window.CLEAR_SL ? window.CLEAR_SL.studentDecks(sArg && sArg.id) : [];
-    if (rows === null) return '<p class="hint">Loading your slides and files&hellip;</p>';
-    var byLesson = {}, placed = {};
-    rows.forEach(function (r) { byLesson[r.cur_lesson_id] = r; (r.material_ids || []).forEach(function (id) { placed[id] = 1; }); });
-    var levels = {};
-    rows.forEach(function (r) {
-      var lv = levels[r.level_code] || (levels[r.level_code] = { code: r.level_code, name: r.level_name, pos: r.level_position, sessions: [] });
-      lv.sessions.push(r);
-    });
-    var html = Object.keys(levels).map(function (k) { return levels[k]; }).sort(function (x, y) { return x.pos - y.pos; }).map(function (lv) {
-      var total = 0;
-      var body = lv.sessions.sort(function (x, y) { return x.number - y.number; }).map(function (r) {
-        var dk = decks.filter(function (d) { return d.cur_lesson_id === r.cur_lesson_id; });
-        var ms = mats.filter(function (m) { return (r.material_ids || []).indexOf(m.id) >= 0; });
-        if (!dk.length && !ms.length) return "";
-        total += dk.length + ms.length;
-        return sessionBlock(r, dk, ms);
-      }).join("");
-      return body ? '<section class="lvl"><h3 class="lvh"><span class="lc">' + esc(lv.code) + "</span> " + esc(lv.name) + ' <span class="lcount">' + total + (total === 1 ? " item" : " items") + "</span></h3>" + body + "</section>" : "";
-    }).join("");
-    var loose = mats.filter(function (m) { return !placed[m.id]; });
-    if (loose.length) html += '<section class="lvl"><h3 class="lvh">Other files</h3><div class="cards">' + loose.map(function (m) { return materialRow(m, false); }).join("") + "</div></section>";
-    return html || '<p class="hint">Slides and handouts from your lessons will appear here, grouped by level and session.</p>';
-  }
   function materialRow(m, admin) {
     var ll = m.lesson_id ? lessonLabel(m.lesson_id) : "";
     return '<div class="card"><div class="l1"><span class="t">' + esc(m.title) + '</span><span class="pills"><span class="pill">' + esc(MKINDS[m.kind] || m.kind) + "</span></span></div>" +
@@ -1449,32 +1418,183 @@
     return '<span class="hint">In your time, ' + esc(tzLabel(tz)) + ": <b>" + esc(fmtDT(iso, tz)) + "</b></span>";
   }
   /* the lesson that is about to start (15 minutes before) or on now: a big Join button on the student's home */
-  function joinInfo(s) {
-    var now = Date.now(), best = null;
-    S.lessons.forEach(function (l) {
-      if (l.student_id !== s.id || l.status !== "scheduled") return;
-      var st = new Date(l.starts_at).getTime(), en = st + (l.duration_min || 60) * 60000;
-      if (now >= st - 15 * 60000 && now < en && (!best || st < best.st)) best = { l: l, st: st, en: en };
-    });
-    if (!best) return null;
-    var mins = Math.ceil((best.st - now) / 60000), on = mins <= 0, l = best.l;
-    return { l: l, on: on, mins: mins, url: safeUrl(l.meeting_url) || safeUrl(S.settings && S.settings.default_meeting_url), key: l.id + ":" + (on ? "on" : mins) };
+  /* ------------------------------------------------------------ student view helpers: arrows, see more/less, today's session */
+  var LEVEL_NAMES = { "A1.1": "Foundations", "A1.2": "Daily life", "A1.3": "Doing things", "SP": "Special lessons", "GT": "IELTS General Training", "Other": "Earlier reports" };
+  function foldOpen(key, dflt) { UI.fold = UI.fold || {}; return UI.fold[key] === undefined ? !!dflt : !!UI.fold[key]; }
+  /* a row with an arrow: points right when closed, down when open (state kept in UI.fold across redraws) */
+  function arrowRow(key, head, body, opts) {
+    opts = opts || {}; var open = foldOpen(key, opts.open);
+    return '<div class="arow' + (opts.cls ? " " + opts.cls : "") + (open ? " open" : "") + '"' + (opts.id ? ' id="' + opts.id + '"' : "") + '><button type="button" class="arow-h" data-act="fold" data-v="' + esc(key) + '" aria-expanded="' + open + '"><i aria-hidden="true">' + (open ? "&#9662;" : "&#9656;") + '</i><span class="arow-t">' + head + "</span></button>" +
+      (open ? '<div class="arow-b">' + body + "</div>" : "") + "</div>";
   }
-  function joinBanner(s) {
-    var j = joinInfo(s); UI.joinStu = s.id; UI.joinKey = j ? j.key : "";
-    if (!j) return "";
-    var head = j.on ? "Your lesson is on now" : "Your lesson starts in " + j.mins + (j.mins === 1 ? " minute" : " minutes");
-    var sub = fmtDT(j.l.starts_at) + " Egypt time · " + j.l.duration_min + " min" + (j.l.topic ? " · " + j.l.topic : "");
-    return '<div class="joinbox" role="status"><div><b>' + esc(head) + "</b><span>" + esc(sub) + "</span>" + (j.url ? "" : "<span>Your teacher will add the lesson link here very soon. You can also <a href=\"" + WHATSAPP + "\" target=\"_blank\" rel=\"noopener\">message the academy on WhatsApp</a>.</span>") + "</div>" +
-      (j.url ? '<a class="btn" href="' + esc(j.url) + '" target="_blank" rel="noopener">Join now</a>' : "") + "</div>";
+  /* long text: the first part, then See more / See less */
+  function clampText(key, text, n) {
+    text = String(text || ""); n = n || 200; if (text.length <= n) return esc(text);
+    var open = foldOpen("m:" + key);
+    return esc(open ? text : text.slice(0, n).replace(/\s+\S*$/, "") + "…") + ' <button type="button" class="linkbtn" data-act="fold" data-v="m:' + esc(key) + '" aria-expanded="' + open + '">' + (open ? "See less" : "See more") + "</button>";
   }
-  setInterval(function () { /* bring the banner up (and refresh its countdown) without a reload */
-    if (document.hidden || !UI.joinStu) return;
+  /* long list: the first n items, then See more (k more) / See less */
+  function limitList(key, items, n) {
+    if (items.length <= n) return items.join("");
+    var open = foldOpen("l:" + key);
+    return (open ? items : items.slice(0, n)).join("") + '<button type="button" class="linkbtn" data-act="fold" data-v="l:' + esc(key) + '" aria-expanded="' + open + '">' + (open ? "See less" : "See more (" + (items.length - n) + " more)") + "</button>";
+  }
+  function fmtTm(iso, tz) { return new Date(iso).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone: tz || EG }); }
+  function sameDay(iso, tz) { var f = function (d) { return d.toLocaleDateString("en-CA", { timeZone: tz }); }; return f(new Date(iso)) === f(new Date()); }
+  function todayLessons(s) {
+    var tz = viewTz();
+    return S.lessons.filter(function (l) { return l.student_id === s.id && (l.status === "scheduled" || l.status === "completed") && sameDay(l.starts_at, tz); }).sort(function (a, b) { return a.starts_at < b.starts_at ? -1 : 1; });
+  }
+  /* the note under the summary boxes: is there a session today, and is the link ready (only the lesson's own link counts) */
+  function sessionNote(s) {
+    var tz = viewTz(), list = todayLessons(s), open = list.filter(function (l) { return l.status === "scheduled"; });
+    UI.joinStu = s.id;
+    if (!open.length) {
+      var nx = S.lessons.filter(function (l) { return l.student_id === s.id && l.status === "scheduled" && new Date(l.starts_at) > new Date(); }).sort(function (a, b) { return a.starts_at < b.starts_at ? -1 : 1; })[0];
+      return '<div class="snote none" role="status"><div><b>' + (list.length ? "Today's session is complete." : "No session today.") + "</b>" + (nx ? "<span>Your next session: " + esc(fmtDT(nx.starts_at, tz)) + "</span>" : "") + "</div></div>";
+    }
+    var l = open[0], url = safeUrl(l.meeting_url), when = fmtTm(l.starts_at, tz) + (tz !== EG ? " (your time)" : " Egypt time");
+    if (!url) return '<div class="snote pend" role="status"><div><b>Session today at ' + esc(when) + "</b><span>Waiting for your teacher to share the link. This page updates by itself.</span></div><span class=\"pill warn\">Pending link</span></div>";
+    return '<div class="snote live" role="status"><div><b>Session today at ' + esc(when) + '</b><span>Your teacher has started the session. The link is ready.</span></div><a class="btn" href="' + esc(url) + '" target="_blank" rel="noopener">Join now</a></div>';
+  }
+  setInterval(function () { /* while today's link is pending, look for it every few seconds so Join now appears without a reload */
+    if (document.hidden || !UI.joinStu || !sb) return;
     var st = byId(S.students, UI.joinStu); if (!st) return;
-    var j = joinInfo(st), k = j ? j.key : ""; if (k === UI.joinKey) return;
-    var tag = ((document.activeElement || {}).tagName || ""); if (/INPUT|TEXTAREA|SELECT/.test(tag)) return;
-    render();
-  }, 30000);
+    if (!todayLessons(st).some(function (l) { return l.status === "scheduled" && !safeUrl(l.meeting_url); })) return;
+    Promise.resolve(sb.from("lessons").select("id,meeting_url,status").eq("student_id", st.id)).then(function (r) {
+      if (!r || !r.data) return; var changed = false;
+      r.data.forEach(function (row) { var l = byId(S.lessons, row.id); if (l && ((l.meeting_url || "") !== (row.meeting_url || "") || l.status !== row.status)) { l.meeting_url = row.meeting_url; l.status = row.status; changed = true; } });
+      var tag = ((document.activeElement || {}).tagName || ""); if (changed && !/INPUT|TEXTAREA|SELECT/.test(tag)) render();
+    }, function () { /* offline: try again next time */ });
+  }, 5000);
+
+  /* admin or teacher: start a session = paste the meeting link; the student's Join now button appears at once */
+  function openStartSession(l, who, after) {
+    if (typeof l === "string") l = byId(S.lessons, l);
+    if (!l) return;
+    var d = document.createElement("dialog"), dflt = safeUrl(S.settings && S.settings.default_meeting_url);
+    d.style.cssText = "border:1px solid var(--line-strong);border-radius:14px;padding:22px;max-width:480px;width:calc(100% - 32px);background:var(--surface);color:var(--ink)";
+    d.innerHTML = '<div style="display:grid;gap:12px"><h3 style="margin:0">Start session</h3><p class="hint" style="margin:0">' + esc(who || studentName(l.student_id)) + " · " + esc(fmtDT(l.starts_at)) + ' Egypt time</p>' +
+      '<div class="f"><label for="ssurl">Meeting link (Zoom or Google Meet)</label><input id="ssurl" type="url" placeholder="https://" value="' + esc(l.meeting_url || "") + '"></div>' +
+      (dflt ? '<button type="button" class="linkbtn" data-v="dflt" style="justify-self:start">Use the default link</button>' : "") +
+      '<div class="acts"><button type="button" class="btn" data-v="go">Share with student</button><button type="button" class="btn sec" data-v="x">Cancel</button></div><span class="hint">The student sees Join now as soon as you share it.</span></div>';
+    document.body.appendChild(d);
+    var inp = d.querySelector("#ssurl");
+    d.addEventListener("click", function (e) {
+      var b = e.target.closest("button[data-v]"); if (!b) return; var v = b.getAttribute("data-v");
+      if (v === "dflt") { inp.value = dflt; return; }
+      if (v === "x") { d.close(); d.remove(); return; }
+      var url = (inp.value || "").trim(); if (!/^https?:\/\//i.test(url)) { toast("Paste a link that starts with https://", true); return; }
+      b.disabled = true;
+      Promise.resolve(sb.rpc("set_session_link", { p_lesson: l.id, p_url: url })).then(function (r) {
+        if (r && r.error) throw new Error(r.error.message);
+        l.meeting_url = url; d.close(); d.remove(); toast("Link shared. The student can join now."); window.open(url, "_blank", "noopener");
+        return after ? after() : refresh();
+      }).catch(function (er) { b.disabled = false; toast(er.message || "Could not save the link.", true); });
+    });
+    d.addEventListener("cancel", function () { d.remove(); });
+    if (d.showModal) d.showModal(); else d.setAttribute("open", "");
+    setTimeout(function () { inp.focus(); }, 50);
+  }
+
+  /* ------------------------------------------------------------ student view: homework */
+  function hwFilesFor(a, s, mats) {
+    var rows = fileIndex(s.id) || [], row = a.cur_lesson_id ? rows.filter(function (r) { return r.cur_lesson_id === a.cur_lesson_id; })[0] : null;
+    return mats.filter(function (m) { return m.kind === "homework" && ((row && (row.material_ids || []).indexOf(m.id) >= 0) || (a.lesson_id && m.lesson_id === a.lesson_id)); });
+  }
+  function hwPills(a) {
+    return '<span class="pills"><span class="pill ' + (a.status === "reviewed" ? "ok" : "warn") + '">' + (a.status === "reviewed" ? "Feedback ready" : a.status === "submitted" ? "Sent, waiting for feedback" : "Pending: to do") + "</span>" + (a.due_on ? '<span class="pill">Due ' + esc(a.due_on) + "</span>" : "") + "</span>";
+  }
+  function hwBody(a, s, mats) {
+    var fs = hwFilesFor(a, s, mats), sent = afilesOf(a), open = a.status !== "reviewed";
+    return (a.instructions ? "<p>" + clampText("hi" + a.id, a.instructions, 220) + "</p>" : "") +
+      (fs.length ? '<div class="files">' + fs.map(function (m) { return '<button type="button" class="btn sec sm" data-act="openfile" data-id="' + m.id + '">&#128196; Open: ' + esc(m.title) + "</button>"; }).join("") + "</div>" : "") +
+      (a.status === "reviewed" && a.feedback ? '<div class="receipt"><b>Feedback from your teacher</b>\n' + clampText("hf" + a.id, a.feedback, 240) + "</div>" : "") +
+      (sent.length ? '<span class="hint">Files you sent: ' + sent.map(function (f) { return esc(f.name); }).join(", ") + "</span>" : "") +
+      (a.sub_text && a.status !== "assigned" ? '<span class="hint">Your answer: ' + clampText("ha" + a.id, a.sub_text, 140) + "</span>" : "") +
+      (open ? '<form data-form="submithw" data-id="' + a.id + '" class="addbox"><div class="f"><label for="h' + a.id + '">' + (a.status === "submitted" ? "Change your answer" : "Your answer") + '</label><textarea id="h' + a.id + '" name="text">' + esc(a.status === "submitted" ? a.sub_text : "") + '</textarea></div>' +
+        '<div class="f"><label for="hf' + a.id + '">Or attach a file or recording (optional)</label><input id="hf' + a.id + '" name="file" type="file" accept="' + FILE_ACCEPT + '"><span class="hint">Up to 50 MB.</span></div><div class="acts"><button class="btn" type="submit">' + (a.status === "submitted" ? "Send again" : "Send to my teacher") + "</button></div></form>" : "");
+  }
+  function hwFull(a, s, mats) { return '<div class="card"><div class="l1"><span class="t">' + esc(a.title) + "</span>" + hwPills(a) + "</div>" + hwBody(a, s, mats) + "</div>"; }
+  /* only "latest": the single most recent homework, for the Home tab. Otherwise the Homework tab: pending first, previous ones folded */
+  function studentHomework(s, only) {
+    var mats = S.materials.filter(function (m) { return m.student_id === s.id; });
+    var all = S.assignments.filter(function (a) { return a.student_id === s.id; }).sort(function (x, y) { return x.created_at < y.created_at ? 1 : -1; });
+    if (only === "latest") {
+      if (!all.length) return '<div class="panel"><div class="sec"><h3>Your homework</h3><p class="hint">No homework yet. Your teacher will share it here after your lesson.</p></div></div>';
+      return '<div class="panel"><div class="sec"><h3>Your latest homework</h3><div class="cards">' + hwFull(all[0], s, mats) + "</div></div></div>";
+    }
+    var pend = all.filter(function (a) { return a.status === "assigned"; }), prev = all.filter(function (a) { return a.status !== "assigned"; });
+    return (pend.length ? '<div class="panel"><div class="sec"><h3>To do <span class="pill warn">' + pend.length + " pending</span></h3><div class=\"cards\">" + limitList("hp" + s.id, pend.map(function (a) { return hwFull(a, s, mats); }), 3) + "</div></div></div>" :
+      '<div class="panel"><div class="sec"><h3>To do</h3><p class="hint">Nothing pending. Well done.</p></div></div>') +
+      (prev.length ? '<div class="panel"><div class="sec"><h3>Previous homework</h3><div class="arows">' + limitList("hv" + s.id, prev.map(function (a) { return arrowRow("hw:" + a.id, '<span class="t">' + esc(a.title) + "</span>" + hwPills(a), hwBody(a, s, mats)); }), 5) + "</div></div></div>" : "");
+  }
+
+  /* ------------------------------------------------------------ student view: lessons, slides and files, reports */
+  function sessionHas(s, mats, sArg, curId) {
+    if (!curId) return null;
+    var rows = fileIndex(s.id); if (!rows) return null;
+    var r = rows.filter(function (x) { return x.cur_lesson_id === curId; })[0]; if (!r) return null;
+    var dk = window.CLEAR_SL ? window.CLEAR_SL.studentDecks(sArg && sArg.id).filter(function (d) { return d.cur_lesson_id === curId; }) : [];
+    var n = mats.filter(function (m) { return (r.material_ids || []).indexOf(m.id) >= 0; }).length + dk.length;
+    return n ? { row: r, n: n } : null;
+  }
+  function sessionLink(s, mats, sArg, l) {
+    var h = sessionHas(s, mats, sArg, l.cur_lesson_id); if (!h) return "";
+    return '<div class="sbox"><span><b>Session ' + h.row.number + " material</b><small>" + h.n + (h.n === 1 ? " file" : " files") + ": slides, handout and homework</small></span>" +
+      '<button type="button" class="btn sm" data-act="tosession" data-id="' + esc(h.row.level_code) + '" data-v="' + h.row.cur_lesson_id + '">Open</button></div>';
+  }
+  function fileRow(m) {
+    var ext = String(m.file_name || "").split(".").pop().toUpperCase().slice(0, 5);
+    return '<div class="frow"><span class="pill">' + esc(MKINDS[m.kind] || m.kind) + '</span><span class="fn"><b>' + esc(m.title) + "</b><small>" + esc(ext) + " · " + esc(fmtSize(m.size_bytes)) + '</small></span><button type="button" class="btn sm" data-act="openfile" data-id="' + m.id + '">Open</button></div>';
+  }
+  function slidesAndFiles(s, mats, sArg) {
+    var rows = fileIndex(s.id), decks = window.CLEAR_SL ? window.CLEAR_SL.studentDecks(sArg && sArg.id) : [];
+    if (rows === null) return '<p class="hint">Loading your slides and files&hellip;</p>';
+    var kind = function (m) { return KIND_ORDER[m.kind] === undefined ? 9 : KIND_ORDER[m.kind]; };
+    var placed = {}, levels = {};
+    rows.forEach(function (r) {
+      (r.material_ids || []).forEach(function (id) { placed[id] = 1; });
+      var lv = levels[r.level_code] || (levels[r.level_code] = { code: r.level_code, name: r.level_name, pos: r.level_position, sessions: [] });
+      lv.sessions.push(r);
+    });
+    var built = Object.keys(levels).map(function (k) { return levels[k]; }).sort(function (x, y) { return x.pos - y.pos; }).map(function (lv) {
+      var total = 0;
+      var sess = lv.sessions.sort(function (x, y) { return x.number - y.number; }).map(function (r) {
+        var dk = decks.filter(function (d) { return d.cur_lesson_id === r.cur_lesson_id; });
+        var ms = mats.filter(function (m) { return (r.material_ids || []).indexOf(m.id) >= 0; }).sort(function (x, y) { return kind(x) - kind(y) || (x.created_at < y.created_at ? -1 : 1); });
+        var n = dk.length + ms.length; if (!n) return "";
+        total += n;
+        return arrowRow("ss:" + r.cur_lesson_id, '<span class="sn">Session ' + r.number + '</span><span class="stt">' + esc(r.title) + '</span><span class="lcount">' + n + (n === 1 ? " file" : " files") + "</span>",
+          (dk.length ? '<div class="cards">' + dk.map(function (d) { return window.CLEAR_SL.deckCard(d); }).join("") + "</div>" : "") + (ms.length ? '<div class="frows">' + ms.map(fileRow).join("") + "</div>" : ""), { id: "ss-" + r.cur_lesson_id, cls: "sess" });
+      }).join("");
+      return sess ? { lv: lv, total: total, sess: sess } : null;
+    }).filter(Boolean);
+    var loose = mats.filter(function (m) { return !placed[m.id]; }).sort(function (x, y) { return kind(x) - kind(y) || (x.created_at < y.created_at ? -1 : 1); });
+    var one = built.length + (loose.length ? 1 : 0) === 1;
+    var html = built.map(function (b) {
+      return arrowRow("lv:" + b.lv.code, '<span class="fico" aria-hidden="true">&#128193;</span><span class="lc">' + esc(b.lv.code) + "</span><b>" + esc(b.lv.name) + '</b><span class="lcount">' + b.total + (b.total === 1 ? " item" : " items") + "</span>", '<div class="arows">' + b.sess + "</div>", { cls: "fld", open: one });
+    }).join("");
+    if (loose.length) html += arrowRow("lv:other", '<span class="fico" aria-hidden="true">&#128193;</span><b>Other files</b><span class="lcount">' + loose.length + (loose.length === 1 ? " item" : " items") + "</span>", '<div class="frows">' + loose.map(fileRow).join("") + "</div>", { cls: "fld", open: one });
+    return html ? '<div class="arows">' + html + "</div>" : '<p class="hint">Slides and handouts from your lessons will appear here, in a folder for each level.</p>';
+  }
+  function reportsTab(s, reps) {
+    var date = function (r) { return String(r.created_at || "").slice(0, 10); }, CPO = { after_1: 1, after_4: 2, final: 3 };
+    var plc = reps.filter(function (r) { return r.kind === "placement"; }).sort(function (x, y) { return x.created_at < y.created_at ? 1 : -1; });
+    var lv = reps.filter(function (r) { return r.kind !== "placement"; }), groups = {}, order = [];
+    lv.forEach(function (r) {
+      var k = r.level_code || "Other", g = groups[k] || (groups[k] = { code: k, reps: [], t: "" }); if (!g.reps.length) order.push(g);
+      g.reps.push(r); if ((r.created_at || "") > g.t) g.t = r.created_at || "";
+    });
+    order.sort(function (a, b) { return a.t < b.t ? 1 : -1; });
+    var row = function (r) { return arrowRow("rp:" + r.id, '<span class="t">' + esc(r.title || CHECKPOINTS[r.checkpoint] || "Report") + '</span><span class="hint">' + esc(date(r)) + "</span>", reportHTML(r, s)); };
+    return '<div class="panel"><div class="sec"><h3>Placement test feedback</h3>' + (plc.length ? '<div class="arows">' + plc.map(row).join("") + "</div>" : '<p class="hint">Your placement test feedback will appear here once your teacher shares it.</p>') + "</div>" +
+      '<div class="sec"><h3>Level feedback</h3>' + (order.length ? '<div class="arows">' + order.map(function (g) {
+        return arrowRow("rl:" + g.code, (g.code === "Other" ? "" : '<span class="lc">' + esc(g.code) + "</span>") + "<b>" + esc(LEVEL_NAMES[g.code] || g.code) + '</b><span class="lcount">' + g.reps.length + (g.reps.length === 1 ? " report" : " reports") + "</span>",
+          '<div class="arows">' + g.reps.sort(function (x, y) { return (CPO[x.checkpoint] || 9) - (CPO[y.checkpoint] || 9); }).map(row).join("") + "</div>", { cls: "fld", open: order.length === 1 && g.reps.length === 1 });
+      }).join("") + "</div>" : '<p class="hint">Your level feedback reports will appear here. You get one after lesson 1, one after lesson 4 and a final one for each level.</p>') + "</div>" +
+      '<div class="acts noprint"><button type="button" class="btn sm sec" data-act="print">Print or save as PDF</button><span class="hint">Open a report first, then print.</span></div></div>';
+  }
   function viewMe(sArg) {
     var s = sArg || S.students[0];
     if (!s) {
@@ -1483,7 +1603,7 @@
     var now = new Date();
     var upcoming = S.lessons.filter(function (l) { return l.student_id === s.id && l.status === "scheduled" && new Date(l.starts_at) >= now; });
     var past = S.lessons.filter(function (l) { return l.student_id === s.id && (new Date(l.starts_at) < now || l.status !== "scheduled"); }).sort(function (a, b) { return a.starts_at < b.starts_at ? 1 : -1; });
-    var reps = S.reports.filter(function (r) { return r.student_id === s.id; });
+    var reps = S.reports.filter(function (r) { return r.student_id === s.id && r.published; }); /* only what the student can really see */
     var pkgs = S.packages.filter(function (p) { return p.student_id === s.id; });
     var pays = S.payments.filter(function (p) { return p.student_id === s.id; });
     var next = upcoming[0];
@@ -1493,14 +1613,18 @@
     var mats = S.materials.filter(function (m) { return m.student_id === s.id; });
     var owes = !!s.payment_due || pkgs.some(function (p) { return (p.status === "pending" || p.status === "active") && !pkgIsPaid(p); });
     var lessonCard = function (l) {
-      return '<div class="card"><div class="l1"><span class="t">' + esc(fmtDT(l.starts_at)) + " Egypt time · " + l.duration_min + ' min</span><span class="pill' + (l.status === "completed" ? " ok" : "") + '">' + esc(LSTATUS[l.status]) + "</span></div>" + (converted(l.starts_at) ? converted(l.starts_at) : "") + lessonFiles(l) +
-        (l.topic ? '<span class="hint">' + esc(l.topic) + "</span>" : "") + (l.summary ? "<p>" + esc(l.summary) + "</p>" : "") +
-        (l.meeting_url && l.status === "scheduled" ? '<div class="acts"><a class="btn sm" href="' + esc(l.meeting_url) + '" target="_blank" rel="noopener">Join lesson</a></div>' : "") + "</div>";
+      var url = safeUrl(l.meeting_url);
+      return '<div class="lgroup"><div class="card"><div class="l1"><span class="t">' + esc(fmtDT(l.starts_at, viewTz())) + (viewTz() !== EG ? "" : " Egypt time") + " · " + l.duration_min + ' min</span><span class="pill' + (l.status === "completed" ? " ok" : "") + '">' + esc(LSTATUS[l.status]) + "</span></div>" + lessonFiles(l) +
+        (l.topic ? '<span class="hint">' + esc(l.topic) + "</span>" : "") + (l.summary ? "<p>" + clampText("ls" + l.id, l.summary, 200) + "</p>" : "") +
+        (url && l.status === "scheduled" ? '<div class="acts"><a class="btn sm" href="' + esc(url) + '" target="_blank" rel="noopener">Join lesson</a></div>' : "") + "</div>" +
+        (l.status === "completed" ? sessionLink(s, mats, sArg, l) : "") + "</div>";
     };
     var go = function (tab, label) { return '<button type="button" class="linkbtn" data-act="stab" data-v="' + tab + '">' + label + "</button>"; };
     var tabs = [["home", "Home", 0, 0], ["lessons", "Lessons", upcoming.length, 0]];
     if (mine.length) tabs.push(["homework", "Homework", todo, todo > 0]);
     tabs.push(["files", "Slides and files", 0, 0]);
+    var mkHtml = window.CLEAR_MK ? window.CLEAR_MK.studentCard(sArg && sArg.id) : "";
+    if (mkHtml) tabs.push(["mock", "Mock test", 0, 0]);
     if (reps.length) tabs.push(["reports", "Reports", reps.length, 0]);
     if (pkgs.length || pays.length || owes) tabs.push(["billing", "Package and receipts", 0, owes]);
     if (!sArg) tabs.push(["account", "Account", 0, 0]);
@@ -1511,20 +1635,20 @@
     }).join("") + "</div>";
     var body = "";
     if (cur === "home") {
-      var soon = upcoming.slice(0, 3);
-      body = (todo ? studentHomework(s, "todo") : "") +
-        '<div class="panel"><div class="sec"><h3>Next lessons</h3><div class="cards">' + (soon.length ? soon.map(lessonCard).join("") : '<p class="hint">Your next lessons will appear here once they are scheduled.</p>') + "</div>" +
-        (upcoming.length > 3 ? go("lessons", "See all " + upcoming.length + " upcoming lessons") : (past.length ? go("lessons", "See past lessons") : "")) + "</div></div>" +
-        (!todo && mine.length ? '<p class="hint">You have no homework to do right now. ' + go("homework", "See your homework") + "</p>" : "");
+      body = studentHomework(s, "latest");
     } else if (cur === "lessons") {
-      body = '<div class="panel"><div class="sec"><h3>Your lessons</h3><div class="f" style="max-width:360px"><label for="vtz">Show lessons in my time zone</label><select id="vtz" data-change="viewtz">' + tzOptions(viewTz()) + '</select></div><p class="hint">Lessons are set in Egypt time.</p><div class="cards">' + (upcoming.concat(past).length ? upcoming.concat(past).map(lessonCard).join("") : '<p class="hint">Your lessons will appear here once they are scheduled.</p>') + "</div>" +
+      body = '<div class="panel"><div class="sec"><h3>Your lessons</h3><div class="f" style="max-width:360px"><label for="vtz">Show lessons in my time zone</label><select id="vtz" data-change="viewtz">' + tzOptions(viewTz()) + '</select></div><p class="hint">Lessons are set in Egypt time.</p>' +
+        (upcoming.length ? '<h4 class="subh">Upcoming</h4><div class="cards">' + limitList("lu" + s.id, upcoming.map(lessonCard), 3) + "</div>" : '<p class="hint">Your next lessons will appear here once they are scheduled.</p>') +
+        (past.length ? '<h4 class="subh">Past lessons</h4><div class="cards">' + limitList("lp" + s.id, past.map(lessonCard), 4) + "</div>" : "") +
         '<p class="hint">To move a lesson, message the academy at least 24 hours before it starts. <a href="' + WHATSAPP + '" target="_blank" rel="noopener">WhatsApp the academy</a>.</p></div></div>';
     } else if (cur === "homework") {
       body = studentHomework(s);
     } else if (cur === "files") {
-      body = slidesAndFiles(s, mats, sArg) + (window.CLEAR_MK ? window.CLEAR_MK.studentCard(sArg && sArg.id) : "");
+      body = slidesAndFiles(s, mats, sArg);
+    } else if (cur === "mock") {
+      body = '<div class="panel">' + mkHtml + "</div>";
     } else if (cur === "reports") {
-      body = '<div><h3 style="margin-bottom:12px">Your reports</h3><div style="display:grid;gap:16px">' + reps.map(function (r) { return reportHTML(r, s); }).join("") + '</div><div class="acts noprint" style="margin-top:12px"><button type="button" class="btn sm" data-act="print">Print or save as PDF</button></div></div>';
+      body = reportsTab(s, reps);
     } else if (cur === "billing") {
       body = (pkgs.length ? '<div class="sec"><h3>Your package</h3><div class="cards">' + pkgs.map(function (p) {
         return '<div class="card"><div class="l1"><span class="t">' + esc(pkgLabel(p)) + '</span><span class="pill ' + (pkgIsPaid(p) ? "ok" : "warn") + '">' + (pkgIsPaid(p) ? "Paid" : "Payment due") + '</span></div><span class="hint">' + pkgUsed(p) + " of " + p.lessons_total + " lessons used" + (p.expires_on ? " · valid until " + esc(p.expires_on) : "") + "</span></div>";
@@ -1535,8 +1659,8 @@
     } else if (cur === "account") {
       body = '<div class="panel" style="max-width:520px"><div class="sec"><h3>Sign-in password</h3><p class="hint">Optional. Set a password so you can sign in with your email and password next time. You can change it here whenever you like.</p><form data-form="setpw"><div class="f"><label for="np">New password</label><input id="np" name="password" type="password" minlength="8" autocomplete="new-password" required><span class="hint">At least 8 characters.</span></div><div class="acts" style="margin-top:10px"><button class="btn" type="submit">Save password</button></div></form></div></div>';
     }
-    return '<div style="margin-top:20px;display:grid;gap:22px">' + joinBanner(s) + dueBox +
-      '<div class="sum" style="margin:0"><div><span class="label">Hello</span><b>' + esc(s.full_name.split(" ")[0]) + '</b></div><div><span class="label">Your level</span><b>' + esc(s.level_code || s.cefr || "To be tested") + '</b></div><div><span class="label">Next lesson</span><b style="font-size:17px">' + (next ? esc(fmtDT(next.starts_at)) + "</b><small>Egypt time</small>" + (viewTz() !== EG ? "<small>" + converted(next.starts_at) + "</small>" : "") : "Not scheduled yet</b>") + "</div></div>" +
+    return '<div style="margin-top:20px;display:grid;gap:22px">' + dueBox +
+      '<div class="sum" style="margin:0"><div><span class="label">Hello</span><b>' + esc(s.full_name.split(" ")[0]) + '</b></div><div><span class="label">Your level</span><b>' + esc(s.level_code || s.cefr || "To be tested") + '</b></div><div><span class="label">Next lesson</span><b style="font-size:17px">' + (next ? esc(fmtDT(next.starts_at)) + "</b><small>Egypt time</small>" + (viewTz() !== EG ? "<small>" + converted(next.starts_at) + "</small>" : "") : "Not scheduled yet</b>") + "</div></div>" + sessionNote(s) +
       bar + '<div class="stab-body" style="display:grid;gap:22px">' + body + "</div></div>";
   }
 
@@ -1933,7 +2057,7 @@
   }
   function newCheckpoint(sid, cp) {
     var s = byId(S.students, sid); if (!s) return;
-    var row = { student_id: sid, kind: cp === "final" ? "final" : "progress", checkpoint: cp, title: CHECKPOINTS[cp], cefr: s.cefr || null, goals: "", summary: "", assessed_by: "CLEAR Academic Team", skills: [], recommendations: [], objectives: [], plan: [], published: false };
+    var row = { student_id: sid, kind: cp === "final" ? "final" : "progress", checkpoint: cp, title: CHECKPOINTS[cp], level_code: s.level_code || null, cefr: s.cefr || null, goals: "", summary: "", assessed_by: "CLEAR Academic Team", skills: [], recommendations: [], objectives: [], plan: [], published: false };
     act(sb.from("reports").insert(row).select().single(), "Draft created.").then(function (r) { return loadAll().then(function () { location.hash = "#/report/" + r.id + "/edit"; }); });
   }
 
@@ -2175,20 +2299,6 @@
   }
 
   /* ---- student side: homework */
-  function studentHomework(s, only) { /* only "todo": just what still needs doing, for the Home tab */
-    var mine = S.assignments.filter(function (a) { return a.student_id === s.id && (only !== "todo" || a.status === "assigned"); });
-    if (!mine.length) return "";
-    return '<div class="panel"><div class="sec"><h3>' + (only === "todo" ? "Homework to do" : "Your homework") + '</h3><div class="cards">' + mine.map(function (a) {
-      var open = a.status !== "reviewed";
-      return '<div class="card"><div class="l1"><span class="t">' + esc(a.title) + '</span><span class="pills"><span class="pill ' + (a.status === "reviewed" ? "ok" : a.status === "submitted" ? "warn" : "") + '">' + (a.status === "reviewed" ? "Feedback ready" : a.status === "submitted" ? "Sent, waiting for feedback" : "To do") + "</span>" + (a.due_on ? '<span class="pill">Due ' + esc(a.due_on) + "</span>" : "") + "</span></div>" +
-        (a.instructions ? "<p>" + esc(a.instructions) + "</p>" : "") +
-        (a.status === "reviewed" && a.feedback ? '<div class="receipt"><b>Feedback from your teacher</b>\n' + esc(a.feedback) + "</div>" : "") +
-        (afilesOf(a).length ? '<span class="hint">Files you sent: ' + afilesOf(a).map(function (f) { return esc(f.name); }).join(", ") + "</span>" : "") +
-        (a.sub_text && a.status !== "assigned" ? '<span class="hint">Your answer: ' + esc(a.sub_text.length > 140 ? a.sub_text.slice(0, 140) + "…" : a.sub_text) + "</span>" : "") +
-        (open ? '<form data-form="submithw" data-id="' + a.id + '" class="addbox"><div class="f"><label for="h' + a.id + '">' + (a.status === "submitted" ? "Change your answer" : "Your answer") + '</label><textarea id="h' + a.id + '" name="text">' + esc(a.status === "submitted" ? a.sub_text : "") + '</textarea></div>' +
-          '<div class="f"><label for="hf' + a.id + '">Or attach a file or recording (optional)</label><input id="hf' + a.id + '" name="file" type="file" accept="' + FILE_ACCEPT + '"><span class="hint">Up to 50 MB.</span></div><div class="acts"><button class="btn" type="submit">' + (a.status === "submitted" ? "Send again" : "Send to my teacher") + "</button></div></form>" : "") + "</div>";
-    }).join("") + "</div></div></div>";
-  }
   function submitHomework(id, d, done) {
     var a = byId(S.assignments, id); if (!a) return done();
     var file = d.file && d.file.size ? d.file : null, mime = null;
@@ -2375,7 +2485,7 @@
   function onClick(e) {
     var b = e.target.closest("[data-act]"); if (!b) return;
     var a = b.getAttribute("data-act"), id = b.getAttribute("data-id"), v = b.getAttribute("data-v");
-    if (previewing() && !/^(go|theme|signout|stab|mk(part|submit)|openreceipt|openfile|print|sl_(show|view))$/.test(a)) { toast("Preview only. Nothing is changed here."); return; }
+    if (previewing() && !/^(go|theme|signout|stab|fold|tosession|mk(part|submit)|openreceipt|openfile|print|sl_(show|view))$/.test(a)) { toast("Preview only. Nothing is changed here."); return; }
     if (window.CLEAR_PL && window.CLEAR_PL.click(a, id, v, b)) return;
     if (window.CLEAR_MK && window.CLEAR_MK.click(a, id, v, b)) return;
     if (window.CLEAR_TC && window.CLEAR_TC.click(a, id, v, b)) return;
@@ -2394,6 +2504,8 @@
     if (a === "paytab") { UI.payTab = v; return render(); }
     if (a === "ptab") { UI.ptab = v; render(); window.scrollTo(0, 0); return; }
     if (a === "stab") { UI.stab = v; render(); window.scrollTo(0, 0); return; }
+    if (a === "tosession") { UI.fold = UI.fold || {}; UI.fold["lv:" + id] = true; UI.fold["ss:" + v] = true; UI.stab = "files"; render(); setTimeout(function () { var el = document.getElementById("ss-" + v); if (el) el.scrollIntoView({ block: "start" }); }, 60); return; }
+    if (a === "startsess") return openStartSession(id);
     if (a === "fold") { UI.fold = UI.fold || {}; UI.fold[v] = b.getAttribute("aria-expanded") !== "true"; var fy = window.scrollY; render(); window.scrollTo(0, fy); return; }
     if (a === "fetchrate") return updateRateNow(b);
     if (a === "copymsg") { var mt = $("#msgtext"); return copyText(mt ? mt.value : ""); }
@@ -2482,7 +2594,7 @@
   function newReport(studentId) {
     var s = byId(S.students, studentId);
     var row = {
-      student_id: studentId, kind: "placement", title: "Level report", cefr: s.cefr || null, goals: s.goal || "", summary: "", assessed_by: "CLEAR Academic Team",
+      student_id: studentId, kind: "placement", title: "Level report", level_code: s.level_code || null, cefr: s.cefr || null, goals: s.goal || "", summary: "", assessed_by: "CLEAR Academic Team",
       skills: SKILLS.map(function (n) { return { skill: n, can_do: "", next_step: "" }; }),
       recommendations: RECS.map(function (n) { return { area: n, text: "" }; }), objectives: [], plan: [], published: false
     };
@@ -2596,6 +2708,6 @@
   /* ------------------------------------------------------------ start */
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
   window.__clear = { esc: esc, priceFor: priceFor, role: function () { return me && me.role === "admin" && previewing() ? "student" : me && me.role; }, realRole: function () { return me && me.role; }, previewing: previewing, api: function () {
-    return { sb: sb, students: function () { return S.students; }, esc: esc, toast: toast, role: function () { return me && me.role; }, zonedToMs: zonedToMs, addDays: addDays, EG: EG, dayKey: dayKey, activePackage: activePackage, lessonsList: function () { return S.lessons; }, act: act, ask: ask, unwrap: unwrap, fmtDT: fmtDT, render: render, refresh: refresh, nul: nul, logo: logo, cfgUrl: function () { return window.CLEAR_CONFIG.url; } };
+    return { sb: sb, startSession: openStartSession, students: function () { return S.students; }, esc: esc, toast: toast, role: function () { return me && me.role; }, zonedToMs: zonedToMs, addDays: addDays, EG: EG, dayKey: dayKey, activePackage: activePackage, lessonsList: function () { return S.lessons; }, act: act, ask: ask, unwrap: unwrap, fmtDT: fmtDT, render: render, refresh: refresh, nul: nul, logo: logo, cfgUrl: function () { return window.CLEAR_CONFIG.url; } };
   } };
 })();
