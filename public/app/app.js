@@ -379,7 +379,7 @@
   /* ---- sidebar: the sections, with the open section's own sub-sections nested under it */
   function acTabs() {
     var hw = hwDue(), fb = fbDue();
-    return [["plan", "Plan"], ["schedule", "Schedule"], ["homework", "Homework" + (hw ? " (" + hw + ")" : "")], ["feedback", "Feedback" + (fb ? " (" + fb + ")" : "")], ["sources", "Sources"], ["import", "Import files"]];
+    return [["plan", "Plan"], ["schedule", "Schedule"], ["homework", "Homework" + (hw ? " (" + hw + ")" : "")], ["feedback", "Feedback" + (fb ? " (" + fb + ")" : "")], ["sources", "Sources"]];
   }
   function subsFor(current, r, inner) {
     var map = function (list, act, on) { return list.map(function (x) { return { act: act, v: x[0], label: x[1], on: on(x[0]) }; }); };
@@ -1872,7 +1872,7 @@
     if (tab === "lesson" && byId(S.cur_lessons, id)) return acLesson(byId(S.cur_lessons, id));
     var tabs = acTabs();
     var cur = tabs.some(function (t) { return t[0] === tab; }) ? tab : "plan";
-    var body = cur === "schedule" ? acSchedule() : cur === "homework" ? acHomework() : cur === "feedback" ? acFeedback() : cur === "sources" ? acSources() : cur === "import" ? acImport() : acPlan();
+    var body = cur === "schedule" ? acSchedule() : cur === "homework" ? acHomework() : cur === "feedback" ? acFeedback() : cur === "sources" ? acSources() : acPlan();
     return '<div style="margin-top:18px;display:grid;gap:18px">' + body + "</div>";
   }
 
