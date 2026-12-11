@@ -1807,7 +1807,7 @@
   var CKINDS = { slides: "Slides", handout: "Handout", worksheet: "Worksheet", homework: "Homework", key: "Answer key", notes: "Teacher notes", audio: "Audio", other: "Other" };
   var CKIND_TO_MKIND = { slides: "slides", handout: "handout", worksheet: "worksheet", homework: "homework", audio: "recording", other: "other" };
   var CSTATUS = { outline: "Outline", drafting: "Drafting", ready: "Ready" };
-  var SRC_KINDS = { coursebook: "Coursebook", teachers_book: "Teacher's book", workbook: "Workbook", standard: "Standard", wordlist: "Word list", website: "Website", other: "Other" };
+  var SRC_KINDS = { coursebook: "Coursebook", teachers_book: "Teacher's book", workbook: "Workbook", standard: "Standard", wordlist: "Word list", website: "Website", lesson_kit: "Lesson kit", other: "Other" };
   var SRC_CHECKED = { opened: "Opened and checked", purchased: "Purchased copy", from_memory: "From memory, not checked" };
   var CHECKPOINTS = { after_1: "After lesson 1", after_4: "After lesson 4", final: "Final report" };
   var BLUEPRINT = "0-5 min  Warm-up and homework check (speak first, no slides)\n5-15 min  Present the target language (3-5 slides, examples from the learner's life)\n15-30 min  Controlled, then guided practice\n30-45 min  Speaking task (the main output)\n45-55 min  Feedback on errors (3-5 errors recorded live, learner corrects them)\n55-60 min  Recap: \"I can ...\"; set homework";
@@ -2412,7 +2412,8 @@
 
   /* ---- sources */
   function acSources() {
-    var rows = S.cur_sources.map(function (x) {
+    var sf = UI.srcf || "all";
+    var rows = S.cur_sources.filter(function (x) { return sf === "all" || x.kind === sf; }).map(function (x) {
       return '<div class="card"><div class="l1"><span class="t">' + (x.url ? '<a href="' + esc(x.url) + '" target="_blank" rel="noopener">' + esc(x.title) + "</a>" : esc(x.title)) + '</span><span class="pills"><span class="pill">' + esc(SRC_KINDS[x.kind] || x.kind) + '</span><span class="pill ' + (x.checked === "from_memory" ? "warn" : "ok") + '">' + esc(SRC_CHECKED[x.checked]) + (x.checked_on ? " " + esc(x.checked_on) : "") + "</span></span></div>" +
         '<span class="hint">' + esc(x.publisher || "") + (x.used_for ? " · " + esc(x.used_for) : "") + "</span>" + (x.licence ? '<span class="hint">Licence: ' + esc(x.licence) + "</span>" : "") + (x.notes ? "<p>" + esc(x.notes) + "</p>" : "") + (window.CLEAR_TC ? window.CLEAR_TC.accessPanel("source", x.id) : "") +
         '<div class="acts">' + (x.file_path ? '<button type="button" class="btn sm" data-act="opensrc" data-id="' + x.id + '">Open file</button>' : "") + '<button type="button" class="btn danger sm" data-act="delsrc" data-id="' + x.id + '">Delete</button></div></div>';
@@ -2426,7 +2427,7 @@
       }).join("") + "</ol>";
       return arrowRow("cur:" + lv.code, head, body, { cls: "fld" });
     }).join("");
-    return '<div class="panel"><div class="sec"><h3>The curriculum: General English (the division and its lessons)</h3><p class="hint">Everything in the plan, level by level. Click a lesson to open its kit.</p><div class="arows">' + (lvls || '<p class="hint">No levels yet.</p>') + '</div></div><div class="sec"><h3>Books and sources</h3><div class="cards">' + (rows || '<p class="hint">No sources yet.</p>') + "</div></div>" +
+    return '<div class="panel"><div class="sec"><h3>The curriculum: General English (the division and its lessons)</h3><p class="hint">Everything in the plan, level by level. Click a lesson to open its kit.</p><div class="arows">' + (lvls || '<p class="hint">No levels yet.</p>') + '</div></div><div class="sec"><h3>Books and sources</h3><div class="f"><label for="srcflt">Show</label><select id="srcflt"><option value="all">All types</option>' + opt(Object.keys(SRC_KINDS), sf, SRC_KINDS) + '</select></div><div class="cards">' + (rows || '<p class="hint">No sources of this type yet.</p>') + "</div></div>" +
       '<div class="sec"><h3>Add a source</h3><form data-form="addsrc" class="addbox"><div class="fields"><div class="f wide"><label for="sr1">Title</label><input id="sr1" name="title" required></div>' +
       '<div class="f"><label for="sr2">Type</label><select id="sr2" name="kind">' + opt(Object.keys(SRC_KINDS), "other", SRC_KINDS) + "</select></div>" +
       '<div class="f"><label for="sr3">Publisher or owner</label><input id="sr3" name="publisher"></div><div class="f wide"><label for="sr4">Link (optional)</label><input id="sr4" name="url" type="url"></div>' +
@@ -2605,6 +2606,7 @@
       if (s9 && p9) { UI.sched = initSched(s9, p9); render(); }
       return;
     }
+    if (t.id === "srcflt") { UI.srcf = t.value; render(); return; }
     if (t.id === "flt") { UI.filter = t.value; $("#list").innerHTML = studentRows(); return; }
     if (ch === "country") {
       var f0 = t.form, c0 = countryByName(t.value);
