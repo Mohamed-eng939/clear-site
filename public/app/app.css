@@ -380,5 +380,5 @@ input[type="file"]::file-selector-button{background:var(--soft);color:var(--ink)
   .toolbar input[type=search]{max-width:none}
 }
 @media print{.side,.scrim,.toolbar,.menubtn{display:none!important}.app{display:block}.pane{padding:0;max-width:none}}
-.penbtn{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;padding:0;border-radius:999px;border:1.5px solid var(--line-strong);background:transparent;color:var(--ink-soft);cursor:pointer}
-.penbtn:hover,.penbtn[aria-expanded="true"]{color:var(--ink);border-color:var(--ink-soft)}
+button.penbtn{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;padding:0;border-radius:999px;border:1.5px solid var(--line-strong);background:transparent !important;color:var(--ink) !important;cursor:pointer;vertical-align:middle}
+button.penbtn:hover,button.penbtn[aria-expanded="true"]{border-color:var(--ink-soft)}

@@ -318,8 +318,15 @@
     if (r.grantee_kind === "teacher") { var t = byId(T.teachers, r.grantee); return t ? t.full_name + " (teacher)" : "A teacher"; }
     var m = byId(T.staff, r.grantee); return m ? m.full_name + " (" + m.position + ")" : "An employee";
   }
-  function accessPanel(kind, rid) {
+  var SHARE_SVG = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>';
+  function accessBtn(kind, rid) {
     if (!admin()) return "";
+    var n = T.rules.filter(function (r) { return r.resource_kind === kind && r.resource_id === rid; }).length;
+    return '<button type="button" class="penbtn" data-act="fold" data-v="ac' + rid + '" aria-expanded="' + A().foldOpen("ac" + rid, false) + '" aria-label="Access" title="' + (n ? "Access: " + n + " rule" + (n > 1 ? "s" : "") : "Access: only you") + '">' + SHARE_SVG + "</button>";
+  }
+  function accessPanel(kind, rid) { return accessBtn(kind, rid) + accessBody(kind, rid); }
+  function accessBody(kind, rid) {
+    if (!admin() || !A().foldOpen("ac" + rid, false)) return "";
     if (!T.loaded) { load(); return '<span class="hint">Loading access…</span>'; }
     var rules = T.rules.filter(function (r) { return r.resource_kind === kind && r.resource_id === rid; });
     var chk = function (n, on) { return '<label style="margin-right:12px"><input type="checkbox" name="' + n + '" value="1"' + (on ? " checked" : "") + "> " + { can_view: "View", can_edit: "Edit", can_download: "Download" }[n] + "</label>"; };
@@ -330,10 +337,10 @@
     var gopts = Object.keys(DEPTS).map(function (k) { return '<option value="department:' + k + '">' + E(DEPTS[k]) + "</option>"; }).join("") +
       T.teachers.map(function (t) { return '<option value="teacher:' + t.id + '">' + E(t.full_name) + " (teacher)</option>"; }).join("") +
       T.staff.map(function (m) { return '<option value="staff:' + m.id + '">' + E(m.full_name) + " (" + E(m.position) + ")</option>"; }).join("");
-    return '<details style="margin-top:6px"><summary class="hint" style="cursor:pointer">Access (' + (rules.length ? rules.length + " rule" + (rules.length > 1 ? "s" : "") : "only you") + ")</summary>" +
+    return '<div style="margin-top:6px">' +
       (rows || '<p class="hint">Only you can open this. Add a department or a person to share it.</p>') +
       '<form data-form="tc_acc_add" data-id="' + rid + '" style="display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:8px"><input type="hidden" name="kind" value="' + kind + '"><select name="grantee" aria-label="Who">' + gopts + "</select>" + chk("can_view", true) + chk("can_edit", false) + chk("can_download", false) + '<button class="btn sm sec" type="submit">Give access</button></form>' +
-      '<p class="hint">Download is shown or hidden in the app. People with View can open the file on screen.</p></details>';
+      '<p class="hint">Download is shown or hidden in the app. People with View can open the file on screen.</p></div>';
   }
   function after(p, msg, done) {
     return A().act(p, msg).then(function () { reload(); }).then(done, done);
@@ -443,5 +450,5 @@
     return false;
   }
 
-  window.CLEAR_TC = { accessPanel: accessPanel, teachersList: function () { return T.teachers.filter(function (t) { return t.status !== "ended"; }); }, teacherName: function (id) { var t = byId(T.teachers, id); return t ? t.full_name : ""; }, view: view, portal: portal, click: click, submit: submit, change: change, badge: badge, ensure: function () { load(); }, lessonTeacherSelect: lessonTeacherSelect, reset: function () { T.loaded = false; T.loading = false; } };
+  window.CLEAR_TC = { accessPanel: accessPanel, accessBtn: accessBtn, accessBody: accessBody, teachersList: function () { return T.teachers.filter(function (t) { return t.status !== "ended"; }); }, teacherName: function (id) { var t = byId(T.teachers, id); return t ? t.full_name : ""; }, view: view, portal: portal, click: click, submit: submit, change: change, badge: badge, ensure: function () { load(); }, lessonTeacherSelect: lessonTeacherSelect, reset: function () { T.loaded = false; T.loading = false; } };
 })();
