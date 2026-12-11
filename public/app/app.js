@@ -2419,12 +2419,14 @@
     }).join("");
     var lvls = S.cur_levels.map(function (lv) {
       var ls = S.cur_lessons.filter(function (l) { return l.level_id === lv.id; }).sort(function (a, b) { return a.number - b.number; });
-      return '<div class="card"><div class="l1"><span class="t">' + esc(lv.code + " " + lv.name) + '</span><span class="pills"><span class="pill ' + (ls.length && ls.every(function (l) { return l.status === "ready"; }) ? "ok" : "") + '">' + ls.filter(function (l) { return l.status === "ready"; }).length + " / " + ls.length + " ready</span></span></div>" +
-        '<span class="hint">' + esc(lv.summary || "") + "</span><ol style=\"margin:8px 0 0 18px;padding:0\">" + ls.map(function (l) {
-          return "<li><a href=\"#/academic/lesson/" + l.id + "\">" + esc(l.title) + "</a> <span class=\"hint\">· " + esc(CSTATUS[l.status]) + " · " + curFiles(l.id).length + " files" + (l.navigate_ref ? " · Navigate " + esc(l.navigate_ref) : "") + "</span></li>";
-        }).join("") + "</ol></div>";
+      var nr = ls.filter(function (l) { return l.status === "ready"; }).length;
+      var head = '<span class="lc">' + esc(lv.code) + "</span><b>" + esc(lv.name) + '</b><span class="lcount">' + nr + " / " + ls.length + " ready</span>";
+      var body = '<span class="hint">' + esc(lv.summary || "") + "</span><ol style=\"margin:8px 0 0 18px;padding:0\">" + ls.map(function (l) {
+        return "<li><a href=\"#/academic/lesson/" + l.id + "\">" + esc(l.title) + "</a> <span class=\"hint\">· " + esc(CSTATUS[l.status]) + " · " + curFiles(l.id).length + " files" + (l.navigate_ref ? " · Navigate " + esc(l.navigate_ref) : "") + "</span></li>";
+      }).join("") + "</ol>";
+      return arrowRow("cur:" + lv.code, head, body, { cls: "fld" });
     }).join("");
-    return '<div class="panel"><div class="sec"><h3>The curriculum: General English A1 (the division and its lessons)</h3><p class="hint">Everything in the plan, level by level. Click a lesson to open its kit.</p><div class="cards">' + (lvls || '<p class="hint">No levels yet.</p>') + '</div></div><div class="sec"><h3>Books and sources</h3><div class="cards">' + (rows || '<p class="hint">No sources yet.</p>') + "</div></div>" +
+    return '<div class="panel"><div class="sec"><h3>The curriculum: General English (the division and its lessons)</h3><p class="hint">Everything in the plan, level by level. Click a lesson to open its kit.</p><div class="arows">' + (lvls || '<p class="hint">No levels yet.</p>') + '</div></div><div class="sec"><h3>Books and sources</h3><div class="cards">' + (rows || '<p class="hint">No sources yet.</p>') + "</div></div>" +
       '<div class="sec"><h3>Add a source</h3><form data-form="addsrc" class="addbox"><div class="fields"><div class="f wide"><label for="sr1">Title</label><input id="sr1" name="title" required></div>' +
       '<div class="f"><label for="sr2">Type</label><select id="sr2" name="kind">' + opt(Object.keys(SRC_KINDS), "other", SRC_KINDS) + "</select></div>" +
       '<div class="f"><label for="sr3">Publisher or owner</label><input id="sr3" name="publisher"></div><div class="f wide"><label for="sr4">Link (optional)</label><input id="sr4" name="url" type="url"></div>' +
