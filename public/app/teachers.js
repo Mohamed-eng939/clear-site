@@ -120,7 +120,7 @@
     return '<details style="margin-top:6px"><summary class="hint" style="cursor:pointer">Lesson plan and files: ' + E(cl.title) + "</summary>" +
       (cl.objective ? "<p><b>Objective:</b> " + E(cl.objective) + "</p>" : "") + (cl.plan ? '<p style="white-space:pre-wrap">' + E(cl.plan) + "</p>" : "") +
       (cl.teacher_notes ? '<p style="white-space:pre-wrap"><b>Teacher notes:</b> ' + E(cl.teacher_notes) + "</p>" : "") +
-      (files.length ? '<div class="acts" style="flex-wrap:wrap">' + files.map(function (f) { return '<button type="button" class="btn sec sm" data-act="tc_open" data-v="' + E(f.file_path) + '">' + E(f.title || f.file_name) + "</button>"; }).join("") + "</div>" : "") +
+      (files.length ? '<div class="acts" style="flex-wrap:wrap">' + files.map(function (f) { return '<button type="button" class="btn sec sm" data-act="tc_open" data-v="' + E(f.file_path) + '" data-mime="' + E(f.mime || "") + '" data-name="' + E(f.file_name) + '">' + E(f.title || f.file_name) + "</button>"; }).join("") + "</div>" : "") +
       "</details>";
   }
 
@@ -341,7 +341,7 @@
   function rpc(name, args, msg, done) {
     return Promise.resolve(A().sb.rpc(name, args)).then(function (res) { if (res.error) throw new Error(res.error.message); A().toast(msg); reload(); }).catch(function (e) { A().toast(e.message || "Could not save.", true); }).then(done, done);
   }
-  function click(a, id, v) {
+  function click(a, id, v, b) {
     var sb = A().sb;
     if (a === "tc_open_t") { location.hash = "#/teachers/" + id; return true; }
     if (a === "tc_back") { location.hash = "#/teachers"; return true; }
@@ -349,6 +349,13 @@
     if (a === "tc_st_del") { A().ask("Delete this employee record?", "Delete").then(function (ok) { if (ok) A().act(sb.from("staff").delete().eq("id", id), "Employee deleted.").then(reload); }); return true; }
     if (a === "tc_acc_del") { A().act(sb.from("access_rules").delete().eq("id", id), "Access removed.").then(reload); return true; }
     if (a === "tc_start") { var sl = byId(T.lessons, id); if (sl) A().startSession(sl, studentName(sl.student_id), reload); return true; }
+    if (a === "tc_open" && b && b.getAttribute("data-mime") != null) {
+      /* lesson kit files: teachers read on screen, no download */
+      var mm = b.getAttribute("data-mime") || "", nm = b.getAttribute("data-name") || "file";
+      if (/^(application\/pdf|image\/)/.test(mm)) { A().viewer(v, nm, mm, true); return true; }
+      if (/^audio\//.test(mm)) { sb.storage.from("materials").createSignedUrl(v, 600).then(function (r) { if (r.data) { var au = new Audio(r.data.signedUrl); au.controls = true; au.play().catch(function () {}); A().toast("Playing " + nm + "."); } }); return true; }
+      A().toast("This file can only be opened on screen as a PDF. Ask for a PDF version or use Make my copy.", true); return true;
+    }
     if (a === "tc_open") {
       var w = window.open("", "_blank");
       sb.storage.from("materials").createSignedUrl(v, 300).then(function (r) {

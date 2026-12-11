@@ -1982,10 +1982,10 @@
       pg.render({ canvasContext: cv.getContext("2d"), viewport: vp });
     });
   }
-  function openViewer(path, name, mime) {
+  function openViewer(path, name, mime, noDl) {
     closeViewer();
     var v = document.createElement("div"); v.id = "dv"; v.className = "dv"; v.setAttribute("role", "dialog"); v.setAttribute("aria-label", "Viewing " + name);
-    v.innerHTML = '<div class="dvbar"><span class="ttl">' + esc(name) + '</span><button type="button" class="btn sec sm" data-v="prev" aria-label="Previous page">&larr;</button><span class="pg"></span><button type="button" class="btn sec sm" data-v="next" aria-label="Next page">&rarr;</button><button type="button" class="btn sec sm" data-v="fit">Fit / width</button><button type="button" class="btn sm" data-v="dl">Download</button><button type="button" class="btn sm" data-v="close">Close</button></div><div class="stage"><div class="msg">Opening…</div></div>';
+    v.innerHTML = '<div class="dvbar"><span class="ttl">' + esc(name) + '</span><button type="button" class="btn sec sm" data-v="prev" aria-label="Previous page">&larr;</button><span class="pg"></span><button type="button" class="btn sec sm" data-v="next" aria-label="Next page">&rarr;</button><button type="button" class="btn sec sm" data-v="fit">Fit / width</button>' + (noDl ? '' : '<button type="button" class="btn sm" data-v="dl">Download</button>') + '<button type="button" class="btn sm" data-v="close">Close</button></div><div class="stage"><div class="msg">Opening…</div></div>';
     document.body.appendChild(v);
     document.addEventListener("keydown", viewerKey);
     var isImg = /^image\//.test(mime || ""), stage = v.querySelector(".stage");
@@ -2863,6 +2863,6 @@
   /* ------------------------------------------------------------ start */
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
   window.__clear = { esc: esc, priceFor: priceFor, role: function () { return me && me.role === "admin" && previewing() ? "student" : me && me.role; }, realRole: function () { return me && me.role; }, previewing: previewing, api: function () {
-    return { sb: sb, arrowRow: arrowRow, foldOpen: foldOpen, clampText: clampText, startSession: openStartSession, students: function () { return S.students; }, esc: esc, toast: toast, role: function () { return me && me.role; }, zonedToMs: zonedToMs, addDays: addDays, EG: EG, dayKey: dayKey, activePackage: activePackage, lessonsList: function () { return S.lessons; }, act: act, ask: ask, unwrap: unwrap, fmtDT: fmtDT, render: render, refresh: refresh, nul: nul, logo: logo, cfgUrl: function () { return window.CLEAR_CONFIG.url; } };
+    return { viewer: openViewer, sb: sb, arrowRow: arrowRow, foldOpen: foldOpen, clampText: clampText, startSession: openStartSession, students: function () { return S.students; }, esc: esc, toast: toast, role: function () { return me && me.role; }, zonedToMs: zonedToMs, addDays: addDays, EG: EG, dayKey: dayKey, activePackage: activePackage, lessonsList: function () { return S.lessons; }, act: act, ask: ask, unwrap: unwrap, fmtDT: fmtDT, render: render, refresh: refresh, nul: nul, logo: logo, cfgUrl: function () { return window.CLEAR_CONFIG.url; } };
   } };
 })();
