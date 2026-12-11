@@ -342,6 +342,7 @@
   }
 
   function renderAuth(error) {
+    root.className = "wrap";
     var linkTab = UI.tab === "link";
     root.innerHTML = '<div class="auth">' + logo() +
       "<h1>Sign in to your academy</h1>" +
@@ -375,18 +376,135 @@
     var h = (location.hash || "").replace(/^#\/?/, "").split("/");
     return { name: h[0] || "", a: h[1] || "", b: h[2] || "" };
   }
+  /* ---- sidebar: the sections, with the open section's own sub-sections nested under it */
+  function acTabs() {
+    var hw = hwDue(), fb = fbDue();
+    return [["plan", "Plan"], ["schedule", "Schedule"], ["homework", "Homework" + (hw ? " (" + hw + ")" : "")], ["feedback", "Feedback" + (fb ? " (" + fb + ")" : "")], ["sources", "Sources"], ["import", "Import files"]];
+  }
+  function subsFor(current, r, inner) {
+    var map = function (list, act, on) { return list.map(function (x) { return { act: act, v: x[0], label: x[1], on: on(x[0]) }; }); };
+    if (me.role === "teacher") return [];
+    if (me.role !== "admin") {
+      return (UI.sTabs || []).map(function (t) { return { act: "stab", v: t[0], label: t[1] + (t[2] ? " (" + t[2] + ")" : ""), on: UI.sCur === t[0] }; });
+    }
+    if (current === "academic" && S.academicReady) { var at = !r.a || r.a === "lesson" ? "plan" : r.a; return map(acTabs(), "actab", function (v) { return v === at; }); }
+    if (current === "payments" && r.name === "payments") { var pt = UI.payTab || "ledger"; return map([["ledger", "Payments"], ["prices", "Price list and message"]], "paytab", function (v) { return v === pt; }); }
+    if (current === "placement") {
+      var m = /Help inbox \((\d+)\)/.exec(inner || ""), pa = r.a || "";
+      return map([["", "Pipeline"], ["bank", "Question bank"], ["help", "Help inbox" + (m ? " (" + m[1] + ")" : "")], ["settings", "Settings and preview"]], "plgo", function (v) { return v === pa; });
+    }
+    return [];
+  }
+
+  /* ---- toolbar: search and filters at the top of the page, changing with the page you are on */
+  var TBROWS = { lessons: ".lrow", payments: ".list > .lrow", "ac:plan": ".cards > .card" };
+  function whenOf(iso) {
+    var t0 = new Date(); t0.setHours(0, 0, 0, 0);
+    var d = Math.floor((new Date(iso) - t0) / 86400000);
+    return d <= 0 ? "today" : d < 7 ? "week" : "later";
+  }
+  function tbKey(current, r) {
+    if (me.role === "teacher") return null;
+    if (me.role !== "admin") return r.name !== "receipt" && ["lessons", "homework", "files", "reports"].indexOf(UI.sCur) >= 0 ? "me:" + UI.sCur : null;
+    if (current === "students") return ["preview", "mock", "report"].indexOf(r.name) >= 0 || (r.name === "students" && r.a) ? null : "students";
+    if (current === "lessons") return "lessons";
+    if (current === "payments") return r.name === "payments" && (UI.payTab || "ledger") === "ledger" ? "payments" : null;
+    if (current === "academic") { var t = r.a || "plan"; return S.academicReady && ["plan", "schedule", "homework", "feedback", "sources"].indexOf(t) >= 0 ? "ac:" + t : null; }
+    if (current === "clients") return r.a ? null : "clients";
+    if (current === "teachers") return r.a ? null : "teachers";
+    return null; /* Today, Placement (has its own search) and Account have none */
+  }
+  function tbState(key) { UI.tb = UI.tb || {}; return UI.tb[key] || (UI.tb[key] = { q: "" }); }
+  function tbFilters(key) {
+    if (key === "lessons") return [{ n: "when", all: "Any day", o: [["today", "Today"], ["week", "Next 7 days"], ["later", "Later"]] }, { n: "st", all: "All statuses", o: Object.keys(LSTATUS).map(function (k) { return [k, LSTATUS[k]]; }) }];
+    if (key === "payments") {
+      var ms = {}; allPays().forEach(function (p) { if (p.method) ms[p.method] = 1; });
+      return [{ n: "cur", all: "All currencies", o: [["USD", "USD"], ["EGP", "EGP"]] }, { n: "kind", all: "Students and academies", o: [["student", "Students"], ["client", "Academies"]] }, { n: "method", all: "All methods", o: Object.keys(ms).sort().map(function (k) { return [k, k]; }) }];
+    }
+    if (key === "ac:plan") return [{ n: "st", all: "All statuses", o: Object.keys(CSTATUS).map(function (k) { return [k, CSTATUS[k]]; }) }];
+    return [];
+  }
+  function toolbarHtml(current, r) {
+    var key = tbKey(current, r); if (!key) return "";
+    if (key === "students") {
+      return '<div class="toolbar noprint" id="tb" data-key="students"><input type="search" id="q" placeholder="Search name, email or phone" aria-label="Search students" value="' + esc(UI.q) + '">' +
+        '<select id="flt" aria-label="Filter by status"><option value="all">All statuses</option>' + opt(Object.keys(STATUS), UI.filter, STATUS) + "</select>" +
+        '<button type="button" class="btn sm" data-act="addtoggle">' + (UI.add ? "Close" : "Add student") + "</button></div>";
+    }
+    var st = tbState(key);
+    return '<div class="toolbar noprint" id="tb" data-key="' + esc(key) + '"><input type="search" id="tbq" placeholder="Search this page" aria-label="Search this page" value="' + esc(st.q) + '">' +
+      tbFilters(key).map(function (f) {
+        return '<select data-tbf="' + f.n + '" aria-label="' + esc(f.all) + '"><option value="">' + esc(f.all) + "</option>" + f.o.map(function (o) { return '<option value="' + esc(o[0]) + '"' + (st[f.n] === o[0] ? " selected" : "") + ">" + esc(o[1]) + "</option>"; }).join("") + "</select>";
+      }).join("") + '<span class="tbcount hint" aria-live="polite"></span></div>';
+  }
+  function tbText(el) {
+    if (el._tbt == null) {
+      var c = el.cloneNode(true);
+      Array.prototype.forEach.call(c.querySelectorAll("select,textarea,script,style"), function (n) { n.parentNode.removeChild(n); });
+      el._tbt = (c.textContent || "").toLowerCase();
+    }
+    return el._tbt;
+  }
+  function applyTb() {
+    var tb = root.querySelector("#tb"); if (!tb) return;
+    var key = tb.getAttribute("data-key"); if (key === "students") return;
+    var st = tbState(key), q = (st.q || "").trim().toLowerCase();
+    var all = Array.prototype.slice.call(root.querySelectorAll(".pane " + (TBROWS[key] || ".card, .lrow, .list > *, tbody tr")));
+    var rows = all.filter(function (e) { return !all.some(function (o) { return o !== e && o.contains(e); }); });
+    var shown = 0, active = !!q;
+    tbFilters(key).forEach(function (f) { if (st[f.n]) active = true; });
+    rows.forEach(function (el) {
+      var ok = !q || tbText(el).indexOf(q) >= 0, g = function (a) { return el.getAttribute(a); };
+      if (ok && key === "lessons") {
+        if (st.st && g("data-st") !== st.st) ok = false;
+        if (st.when && !(st.when === "week" ? g("data-when") === "today" || g("data-when") === "week" : g("data-when") === st.when)) ok = false;
+      }
+      if (ok && key === "payments") {
+        if (st.cur && g("data-cur") !== st.cur) ok = false;
+        if (st.kind && g("data-kind") !== st.kind) ok = false;
+        if (st.method && g("data-method") !== st.method) ok = false;
+      }
+      if (ok && key === "ac:plan" && st.st && g("data-st") !== st.st) ok = false;
+      (el.closest(".lgroup") || el).classList.toggle("tbhide", !ok);
+      if (ok) shown++;
+    });
+    /* hide a day heading or a level block when everything under it is hidden */
+    Array.prototype.forEach.call(root.querySelectorAll(".pane .day"), function (d) {
+      var n = d.nextElementSibling, any = false;
+      while (n && !n.classList.contains("day")) { if (!n.classList.contains("tbhide")) any = true; n = n.nextElementSibling; }
+      d.classList.toggle("tbhide", active && !any);
+    });
+    if (key === "ac:plan") Array.prototype.forEach.call(root.querySelectorAll(".pane .panel"), function (pn) {
+      var cs = pn.querySelectorAll(".cards > .card"); if (!cs.length) return;
+      pn.classList.toggle("tbhide", active && !pn.querySelector(".cards > .card:not(.tbhide)"));
+    });
+    var cnt = tb.querySelector(".tbcount"); if (cnt) cnt.textContent = active ? shown + " of " + rows.length + " shown" : "";
+  }
   function shell(inner, current) {
-    var admin = me.role === "admin";
+    var admin = me.role === "admin", r = route();
     var nav = admin
       ? [["today", "Today"], ["students", "Students"], ["teachers", "Teachers" + (window.CLEAR_TC && window.CLEAR_TC.badge() ? " (" + window.CLEAR_TC.badge() + ")" : "")], ["clients", "Clients"], ["lessons", "Lessons"], ["academic", "Clear Academic"], ["placement", "Placement"], ["payments", "Payments"], ["account", "Account"]]
       : me.role === "teacher" ? [["me", "My teaching"]] : [["me", "My learning"]];
-    return '<header class="top"><div class="who">' + logo() + '<span class="label">' + (admin ? "Admin" : me.role === "teacher" ? "Teacher" : "Student") + "</span></div>" +
-      '<div class="right"><span class="hint">' + esc(me.email) + '</span><button type="button" class="iconbtn" data-act="theme" aria-label="Switch to ' + (theme() === "dark" ? "light" : "dark") + ' mode">' + (theme() === "dark" ? "&#9728;" : "&#9790;") + '</button><button type="button" class="btn sec sm" data-act="signout">Sign out</button></div></header>' +
-      '<nav class="nav" aria-label="Sections">' + nav.map(function (n) {
-        return '<button type="button" data-act="go" data-v="' + n[0] + '"' + (current === n[0] ? ' aria-current="page"' : "") + ">" + n[1] + "</button>";
-      }).join("") + "</nav>" + inner;
+    var subs = subsFor(current, r, inner), title = "";
+    var navHtml = nav.map(function (n) {
+      var on = current === n[0]; if (on) title = n[1];
+      return '<button type="button" data-act="go" data-v="' + n[0] + '"' + (on ? ' aria-current="page"' : "") + ">" + n[1] + "</button>" +
+        (on && subs.length ? '<div class="subnav" role="group" aria-label="' + esc(n[1]) + ' sections">' + subs.map(function (x) {
+          return '<button type="button" data-act="' + x.act + '" data-v="' + esc(x.v) + '"' + (x.on ? ' aria-current="true"' : "") + ">" + esc(x.label) + "</button>";
+        }).join("") + "</div>" : "");
+    }).join("");
+    return '<div class="app"><aside class="side" id="side" aria-label="Menu"><div class="who">' + logo() + '<span class="label">' + (admin ? "Admin" : me.role === "teacher" ? "Teacher" : "Student") + "</span></div>" +
+      '<nav class="nav" aria-label="Sections">' + navHtml + "</nav>" +
+      '<div class="sidefoot"><span class="hint">' + esc(me.email) + '</span><div class="acts"><button type="button" class="iconbtn" data-act="theme" aria-label="Switch to ' + (theme() === "dark" ? "light" : "dark") + ' mode">' + (theme() === "dark" ? "&#9728;" : "&#9790;") + '</button><button type="button" class="btn sec sm" data-act="signout">Sign out</button></div></div></aside>' +
+      '<div class="scrim" data-act="menu"></div><div class="pane"><header class="top pagebar"><button type="button" class="btn sec sm menubtn" data-act="menu" aria-label="Open menu" aria-expanded="false">Menu</button><h1 class="ptitle">' + title + "</h1>" + toolbarHtml(current, r) + "</header>" + inner + "</div></div>";
   }
   function render() {
+    document.body.classList.remove("side-open");
+    root.className = me ? "appwrap" : "wrap";
+    render0();
+    applyTb();
+  }
+  function render0() {
     UI.joinStu = null;
     if (!me) return renderAuth();
     var r = route();
@@ -478,9 +596,7 @@
     var st = stats();
     var sum = '<div class="sum"><div><span class="label">Active students</span><b>' + st.active + '</b></div><div><span class="label">Payment due</span><b>' + st.awaiting + '</b></div><div><span class="label">Lessons, next 7 days</span><b>' + st.lw + '</b></div><div><span class="label">Income this month</span><b>' + money(st.usd) + (st.egp ? " + " + money(st.egp, "EGP") : "") + "</b>" + (st.usd && st.all ? "<small>about " + money(st.all, "EGP") + " in total</small>" : "") + "</div></div>";
     var addBox = UI.add ? addStudentForm() : "";
-    var left = '<div class="listcol"><div class="tools"><input type="search" id="q" placeholder="Search name, email or phone" aria-label="Search students" value="' + esc(UI.q) + '">' +
-      '<select id="flt" aria-label="Filter by status"><option value="all">All statuses</option>' + opt(Object.keys(STATUS), UI.filter, STATUS) + "</select>" +
-      '<button type="button" class="btn sm" data-act="addtoggle">' + (UI.add ? "Close" : "Add student") + "</button></div>" + addBox + '<div class="list" id="list">' + studentRows() + "</div></div>";
+    var left = '<div class="listcol">' + addBox + '<div class="list" id="list">' + studentRows() + "</div></div>";
     var s = id ? byId(S.students, id) : null;
     if (!s) UI.psid = null;
     var right = '<div class="panelcol">' + (s ? studentPanel(s) : '<div class="empty"><b>Select a student</b>Their profile, packages, payments, lessons and reports open here.</div>') + "</div>";
@@ -1067,7 +1183,7 @@
     up.forEach(function (l) {
       var k = dayKey(l.starts_at);
       if (k !== last) { out += '<div class="day">' + esc(fmtDay(l.starts_at)) + "</div>"; last = k; }
-      out += '<div class="lrow"><span class="tm">' + esc(fmtTime(l.starts_at)) + '</span><span><a href="#/students/' + l.student_id + '">' + esc(studentName(l.student_id)) + '</a><br><span class="sub">' + esc(l.topic || "No topic yet") + " · " + l.duration_min + ' min</span></span><select data-change="lstatus" data-id="' + l.id + '" aria-label="Lesson status" style="width:auto">' + opt(Object.keys(LSTATUS), l.status, LSTATUS) + "</select></div>";
+      out += '<div class="lrow" data-st="' + esc(l.status) + '" data-when="' + whenOf(l.starts_at) + '"><span class="tm">' + esc(fmtTime(l.starts_at)) + '</span><span><a href="#/students/' + l.student_id + '">' + esc(studentName(l.student_id)) + '</a><br><span class="sub">' + esc(l.topic || "No topic yet") + " · " + l.duration_min + ' min</span></span><select data-change="lstatus" data-id="' + l.id + '" aria-label="Lesson status" style="width:auto">' + opt(Object.keys(LSTATUS), l.status, LSTATUS) + "</select></div>";
     });
     return '<div style="margin-top:8px">' + out + "</div>";
   }
@@ -1307,8 +1423,7 @@
   }
   function viewPayments() {
     var tab = UI.payTab || "ledger";
-    return '<div class="tabs" role="group" aria-label="Payments sections" style="margin-top:16px"><button type="button" data-act="paytab" data-v="ledger" aria-pressed="' + (tab === "ledger") + '">Payments</button><button type="button" data-act="paytab" data-v="prices" aria-pressed="' + (tab === "prices") + '">Price list and message</button></div>' +
-      (tab === "prices" ? viewPrices() : viewLedger());
+    return (tab === "prices" ? viewPrices() : viewLedger());
   }
 
   /* ------------------------------------------------------------ admin: payments ledger */
@@ -1318,7 +1433,7 @@
     var usd = 0, egp = 0, all = 0, other = []; pays.forEach(function (p) { if (!countable(p)) { other.push(money(p.amount, p.currency)); return; } all += egpView(p); if (p.currency === "EGP") egp += Number(p.amount); else usd += Number(p.amount); });
     var usdAsEgp = all - egp;
     var rows = pays.map(function (p) {
-      return '<div class="lrow" style="grid-template-columns:110px minmax(0,1fr) auto"><span class="tm">' + esc(p.receipt_no) + "</span><span>" + payWho(p) + '<br><span class="sub">' + esc(p.paid_on) + " · " + esc(p.method) + (p.kind === "client" && p.deal_title ? " · " + esc(p.deal_title) : "") + (p.reference ? " · " + esc(p.reference) : "") + '</span></span><span style="text-align:right"><b>' + money(p.amount, p.currency) + "</b>" +
+      return '<div class="lrow" data-cur="' + esc(p.currency) + '" data-kind="' + (p.kind === "client" ? "client" : "student") + '" data-method="' + esc(p.method || "") + '" style="grid-template-columns:110px minmax(0,1fr) auto"><span class="tm">' + esc(p.receipt_no) + "</span><span>" + payWho(p) + '<br><span class="sub">' + esc(p.paid_on) + " · " + esc(p.method) + (p.kind === "client" && p.deal_title ? " · " + esc(p.deal_title) : "") + (p.reference ? " · " + esc(p.reference) : "") + '</span></span><span style="text-align:right"><b>' + money(p.amount, p.currency) + "</b>" +
         (p.currency === "USD" && egpView(p) ? '<br><span class="sub">about ' + money(egpView(p), "EGP") + "</span>" : "") +
         '<br><button type="button" class="linkbtn sub" data-act="openreceipt" data-id="' + p.id + '">Receipt</button></span></div>';
     }).join("");
@@ -1656,6 +1771,7 @@
     var bar = '<div class="ptabs noprint" role="group" aria-label="Your sections">' + tabs.map(function (t) {
       return '<button type="button" data-act="stab" data-v="' + t[0] + '" aria-pressed="' + (cur === t[0]) + '">' + t[1] + (t[2] ? ' <span class="cnt">' + t[2] + "</span>" : "") + (t[3] ? ' <span class="dot" title="Needs your attention"></span>' : "") + "</button>";
     }).join("") + "</div>";
+    if (!sArg) { UI.sTabs = tabs; UI.sCur = cur; bar = ""; } /* the student's own screen shows these in the sidebar */
     var body = "";
     if (cur === "home") {
       body = studentHomework(s, "latest");
@@ -1754,13 +1870,10 @@
       return '<div class="empty" style="margin-top:20px"><b>Clear Academic needs one setup step</b>Run the file <code>supabase/migrations/005_clear_academic.sql</code> once in the Supabase SQL editor, then reload this page.</div>';
     }
     if (tab === "lesson" && byId(S.cur_lessons, id)) return acLesson(byId(S.cur_lessons, id));
-    var hw = hwDue(), fb = fbDue();
-    var tabs = [["plan", "Plan"], ["schedule", "Schedule"], ["homework", "Homework" + (hw ? " (" + hw + ")" : "")], ["feedback", "Feedback" + (fb ? " (" + fb + ")" : "")], ["sources", "Sources"], ["import", "Import files"]];
+    var tabs = acTabs();
     var cur = tabs.some(function (t) { return t[0] === tab; }) ? tab : "plan";
     var body = cur === "schedule" ? acSchedule() : cur === "homework" ? acHomework() : cur === "feedback" ? acFeedback() : cur === "sources" ? acSources() : cur === "import" ? acImport() : acPlan();
-    return '<div style="margin-top:18px;display:grid;gap:18px"><div class="tabs noprint" role="group" aria-label="Clear Academic">' + tabs.map(function (t) {
-      return '<button type="button" data-act="actab" data-v="' + t[0] + '" aria-pressed="' + (cur === t[0]) + '">' + esc(t[1]) + "</button>";
-    }).join("") + "</div>" + body + "</div>";
+    return '<div style="margin-top:18px;display:grid;gap:18px">' + body + "</div>";
   }
 
   /* ---- plan */
@@ -1782,7 +1895,7 @@
         var ls = S.cur_lessons.filter(function (l) { return l.level_id === lv.id; }).sort(function (a, b) { return a.number - b.number; });
         return '<div class="panel"><div><h2>' + esc(lv.code) + " " + esc(lv.name) + '</h2><p class="hint">' + esc(lv.summary || "") + '</p></div><div class="cards">' + ls.map(function (l) {
           var n = curFiles(l.id).length;
-          return '<div class="card"><div class="l1"><span class="t">' + lessonNo(l) + ". " + esc(l.title) + '</span><span class="pills"><span class="pill ' + (l.status === "ready" ? "ok" : l.status === "drafting" ? "warn" : "") + '">' + esc(CSTATUS[l.status]) + '</span><span class="pill">' + n + (n === 1 ? " file" : " files") + "</span></span></div>" +
+          return '<div class="card" data-st="' + esc(l.status) + '"><div class="l1"><span class="t">' + lessonNo(l) + ". " + esc(l.title) + '</span><span class="pills"><span class="pill ' + (l.status === "ready" ? "ok" : l.status === "drafting" ? "warn" : "") + '">' + esc(CSTATUS[l.status]) + '</span><span class="pill">' + n + (n === 1 ? " file" : " files") + "</span></span></div>" +
             '<span class="hint">' + esc(l.objective || "") + (l.navigate_ref ? " · Navigate " + esc(l.navigate_ref) : "") + "</span>" +
             (!l.plan ? '<span class="hint" style="color:var(--warn,#e0a526)">The staged plan is not written yet.</span>' : "") +
             '<div class="acts"><button type="button" class="btn sec sm" data-act="aclesson" data-id="' + l.id + '">Open lesson kit</button>' +
@@ -2448,6 +2561,7 @@
     return true;
   }
   function onInput(e) {
+    if (e.target.id === "tbq") { var tbx = $("#tb"); if (tbx) { tbState(tbx.getAttribute("data-key")).q = e.target.value; applyTb(); } return; }
     if (window.CLEAR_PL && window.CLEAR_PL.input(e)) return;
     if (window.CLEAR_MK && window.CLEAR_MK.input && window.CLEAR_MK.input(e)) return;
     if (e.target.id === "q") { UI.q = e.target.value; $("#list").innerHTML = studentRows(); return; }
@@ -2460,6 +2574,7 @@
     liveSchedule(e);
   }
   function onChange(e) {
+    if (e.target.getAttribute && e.target.getAttribute("data-tbf")) { var tby = $("#tb"); if (tby) { tbState(tby.getAttribute("data-key"))[e.target.getAttribute("data-tbf")] = e.target.value; applyTb(); } return; }
     var t = e.target, ch = t.getAttribute("data-change");
     if (livePrices(e)) return;
     if (ch === "paytoday") { UI.payToday = t.checked; return render(); }
@@ -2538,6 +2653,7 @@
     if (a === "copysql") return copyText(SETUP_SQL);
     if (a === "theme") return toggleTheme();
     if (a === "signout") return signOut();
+    if (a === "menu") { var op = document.body.classList.toggle("side-open"); Array.prototype.forEach.call(document.querySelectorAll(".menubtn"), function (b) { b.setAttribute("aria-expanded", op ? "true" : "false"); }); return; }
     if (a === "go") { location.hash = "#/" + v; return; }
     if (a === "open") { location.hash = "#/students/" + id; return; }
     if (a === "back") { location.hash = "#/students"; return; }
