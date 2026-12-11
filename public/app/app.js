@@ -1807,7 +1807,7 @@
   var CKINDS = { slides: "Slides", handout: "Handout", worksheet: "Worksheet", homework: "Homework", key: "Answer key", notes: "Teacher notes", audio: "Audio", other: "Other" };
   var CKIND_TO_MKIND = { slides: "slides", handout: "handout", worksheet: "worksheet", homework: "homework", audio: "recording", other: "other" };
   var CSTATUS = { outline: "Outline", drafting: "Drafting", ready: "Ready" };
-  var SRC_KINDS = { coursebook: "Coursebook", teachers_book: "Teacher's book", workbook: "Workbook", standard: "Standard", wordlist: "Word list", website: "Website", lesson_kit: "Lesson kit", other: "Other" };
+  var SRC_KINDS = { coursebook: "Coursebook", teachers_book: "Teacher's book", workbook: "Workbook", answer_key: "Answer key and audioscripts", standard: "Standard", wordlist: "Word list", website: "Website", lesson_kit: "Lesson kit", other: "Other" };
   var SRC_CHECKED = { opened: "Opened and checked", purchased: "Purchased copy", from_memory: "From memory, not checked" };
   var CHECKPOINTS = { after_1: "After lesson 1", after_4: "After lesson 4", final: "Final report" };
   var BLUEPRINT = "0-5 min  Warm-up and homework check (speak first, no slides)\n5-15 min  Present the target language (3-5 slides, examples from the learner's life)\n15-30 min  Controlled, then guided practice\n30-45 min  Speaking task (the main output)\n45-55 min  Feedback on errors (3-5 errors recorded live, learner corrects them)\n55-60 min  Recap: \"I can ...\"; set homework";
@@ -2413,11 +2413,23 @@
   /* ---- sources */
   function acSources() {
     var sf = UI.srcf || "all";
-    var rows = S.cur_sources.filter(function (x) { return sf === "all" || x.kind === sf; }).map(function (x) {
+    function srcCard(x) {
       return '<div class="card"><div class="l1"><span class="t">' + (x.url ? '<a href="' + esc(x.url) + '" target="_blank" rel="noopener">' + esc(x.title) + "</a>" : esc(x.title)) + '</span><span class="pills"><span class="pill">' + esc(SRC_KINDS[x.kind] || x.kind) + '</span><button type="button" class="penbtn" data-act="fold" data-v="es' + x.id + '" aria-expanded="' + foldOpen("es" + x.id, false) + '" aria-label="Edit notes and status" title="Edit notes and status"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></button>' + (window.CLEAR_TC ? window.CLEAR_TC.accessBtn("source", x.id) : "") + '<span class="pill ' + (x.checked === "from_memory" ? "warn" : "ok") + '">' + esc(SRC_CHECKED[x.checked]) + (x.checked_on ? " " + esc(x.checked_on) : "") + "</span></span></div>" +
         '<span class="hint">' + esc(x.publisher || "") + (x.used_for ? " · " + esc(x.used_for) : "") + "</span>" + (x.licence ? '<span class="hint">Licence: ' + esc(x.licence) + "</span>" : "") + (x.notes ? "<p>" + esc(x.notes) + "</p>" : "") + '' + (foldOpen("es" + x.id, false) ? '<form data-form="editsrc" data-id="' + x.id + '"><div class="f"><label for="sn' + x.id + '">Status</label><select id="sn' + x.id + '" name="checked">' + opt(Object.keys(SRC_CHECKED), x.checked, SRC_CHECKED) + '</select></div><div class="f wide"><label for="sm' + x.id + '">Notes (leave empty to remove them)</label><textarea id="sm' + x.id + '" name="notes">' + esc(x.notes || "") + '</textarea></div><div class="acts" style="margin-top:8px"><button class="btn sm" type="submit">Save</button></div></form>' : "") + '' + (window.CLEAR_TC ? window.CLEAR_TC.accessBody("source", x.id) : "") +
         '<div class="acts">' + (x.file_path ? '<button type="button" class="btn sm" data-act="opensrc" data-id="' + x.id + '">Open file</button>' : "") + '<button type="button" class="btn danger sm" data-act="delsrc" data-id="' + x.id + '">Delete</button></div></div>';
-    }).join("");
+    }
+    var geAll = S.cur_sources.filter(function (x) { return x.program === "general"; }), others = S.cur_sources.filter(function (x) { return x.program !== "general"; });
+    var rows = others.filter(function (x) { return sf === "all" || x.kind === sf; }).map(srcCard).join("");
+    var geHtml = "";
+    if (geAll.length) {
+      var gKinds = ["coursebook", "teachers_book", "workbook", "answer_key"].filter(function (k) { return sf === "all" || sf === k; });
+      var gBody = gKinds.map(function (k) {
+        var items = geAll.filter(function (x) { return x.kind === k; }).sort(function (a, b) { return (a.level_code || "").localeCompare(b.level_code || "", undefined, { numeric: true }) || (a.title || "").localeCompare(b.title || "", undefined, { numeric: true }); });
+        if (!items.length) return "";
+        return arrowRow("srcg:" + k, "<b>" + esc(SRC_KINDS[k]) + '</b><span class="lcount">' + items.length + " files</span>", '<div class="cards">' + items.map(srcCard).join("") + "</div>", { cls: "fld" });
+      }).join("");
+      if (gBody) geHtml = '<div class="arows">' + arrowRow("srcg:general", '<span class="lc">GE</span><b>General English books</b><span class="lcount">' + geAll.length + " files</span>", '<div class="arows">' + gBody + "</div>", { cls: "fld" }) + "</div>";
+    }
     function lvRow(lv) {
       var ls = S.cur_lessons.filter(function (l) { return l.level_id === lv.id; }).sort(function (a, b) { return a.number - b.number; });
       var nr = ls.filter(function (l) { return l.status === "ready"; }).length;
@@ -2430,7 +2442,8 @@
     var genL = S.cur_levels.filter(function (lv) { return lv.program === "general"; }), othL = S.cur_levels.filter(function (lv) { return lv.program !== "general"; });
     var genN = 0, genT = 0; genL.forEach(function (lv) { S.cur_lessons.forEach(function (l) { if (l.level_id === lv.id) { genT++; if (l.status === "ready") genN++; } }); });
     var lvls = (genL.length ? arrowRow("cur:general", '<span class="lc">GE</span><b>General English</b><span class="lcount">' + genL.length + " levels · " + genN + " / " + genT + " lessons ready</span>", '<div class="arows">' + genL.map(lvRow).join("") + "</div>", { cls: "fld" }) : "") + othL.map(lvRow).join("");
-    return '<div class="panel"><div class="sec"><h3>The curriculum: General English (the division and its lessons)</h3><p class="hint">Everything in the plan, level by level. Click a lesson to open its kit.</p><div class="arows">' + (lvls || '<p class="hint">No levels yet.</p>') + '</div></div><div class="sec"><h3>Books and sources</h3><div class="f"><label for="srcflt">Show</label><select id="srcflt"><option value="all">All types</option>' + opt(Object.keys(SRC_KINDS), sf, SRC_KINDS) + '</select></div><div class="cards">' + (rows || '<p class="hint">No sources of this type yet.</p>') + "</div></div>" +
+    return '<div class="panel"><div class="sec"><h3>The curriculum: General English (the division and its lessons)</h3><p class="hint">Everything in the plan, level by level. Click a lesson to open its kit.</p><div class="arows">' + (lvls || '<p class="hint">No levels yet.</p>') + '</div></div><div class="sec"><h3>Books and sources</h3><div class="f"><label for="srcflt">Show</label><select id="srcflt"><option value="all">All types</option>' + opt(Object.keys(SRC_KINDS), sf, SRC_KINDS) + '</select></div>' + geHtml + '<div class="cards">' + (rows || (geHtml ? "" : '<p class="hint">No sources of this type yet.</p>')) + "</div></div>" +
+      '<div class="sec"><h3>Add many books at once (General English)</h3><form data-form="bulksrc" class="addbox"><div class="f wide"><label for="bk1">Choose all the PDFs</label><input id="bk1" name="files" type="file" accept=".pdf,application/pdf" multiple><span class="hint">Name each file like "A2.L4 Navigate A2 Workbook units 1-4.pdf". The level comes from the start of the name, and the type from the words Coursebook, Teachers, Workbook or answer key. Each file is filed under General English by type, not in any lesson kit. Files already added are skipped.</span></div><div class="acts"><button class="btn" type="submit">Upload and file them</button></div></form></div>' +
       '<div class="sec"><h3>Add a source</h3><form data-form="addsrc" class="addbox"><div class="fields"><div class="f wide"><label for="sr1">Title</label><input id="sr1" name="title" required></div>' +
       '<div class="f"><label for="sr2">Type</label><select id="sr2" name="kind">' + opt(Object.keys(SRC_KINDS), "other", SRC_KINDS) + "</select></div>" +
       '<div class="f"><label for="sr3">Publisher or owner</label><input id="sr3" name="publisher"></div><div class="f wide"><label for="sr4">Link (optional)</label><input id="sr4" name="url" type="url"></div>' +
@@ -2550,6 +2563,32 @@
       act(sb.from("assignments").insert({ student_id: d.student_id, title: d.title, instructions: nul(d.instructions), due_on: nul(d.due_on) }), "Homework assigned.").then(refresh).then(done, done);
     } else if (kind === "hwfeedback") {
       act(sb.from("assignments").update({ feedback: d.feedback, status: "reviewed", reviewed_at: new Date().toISOString() }).eq("id", id), "Feedback sent.").then(refresh).then(done, done);
+    } else if (kind === "bulksrc") {
+      var bfi = document.querySelector('form[data-form="bulksrc"] input[type=file]'), bfs = bfi ? Array.prototype.slice.call(bfi.files) : [];
+      if (!bfs.length) { toast("Choose the PDF files first.", true); return done(), true; }
+      var have = {}; S.cur_sources.forEach(function (x) { if (x.file_name) have[x.file_name] = 1; });
+      var okN = 0, skipN = 0, failN = 0, qn = 0;
+      var kindOf = function (n) { return /answer key|audioscript/i.test(n) ? "answer_key" : /teacher/i.test(n) ? "teachers_book" : /workbook/i.test(n) ? "workbook" : /coursebook/i.test(n) ? "coursebook" : "other"; };
+      var chain = Promise.resolve();
+      bfs.sort(function (a, b) { return a.name.localeCompare(b.name, undefined, { numeric: true }); }).forEach(function (f) {
+        chain = chain.then(function () {
+          var m = /^([AB][12]\.L\d+)\s+(.*)\.pdf$/i.exec(f.name);
+          if (!m) { failN++; toast("Skipped " + f.name + ": the name must start with a level like A2.L4.", true); return; }
+          if (have[f.name]) { skipN++; return; }
+          if (f.size > MAX_FILE) { failN++; toast(f.name + " is over 50 MB.", true); return; }
+          qn++; toast("Uploading " + qn + " of " + bfs.length + ": " + f.name);
+          var path = "sources/" + uid() + "-" + f.name.replace(/[^\w.\-]+/g, "-");
+          return sb.storage.from("materials").upload(path, f, { contentType: "application/pdf", upsert: false }).then(function (r) {
+            if (r.error) throw new Error(r.error.message);
+            var lv = m[1].toUpperCase(), kd = kindOf(m[2]);
+            return sb.from("cur_sources").insert({ title: m[1].toUpperCase() + " " + m[2], kind: kd, publisher: "Oxford University Press", used_for: "General English " + lv, checked: "opened", checked_on: todayStr(), licence: "Copyright Oxford University Press. Internal teaching use.", position: S.cur_sources.length + 1 + okN, program: "general", level_code: lv, file_path: path, file_name: f.name, mime: "application/pdf", size_bytes: f.size }).then(function (r2) {
+              if (r2.error) { sb.storage.from("materials").remove([path]); throw new Error(r2.error.message); }
+              okN++; have[f.name] = 1;
+            });
+          }).catch(function (e) { failN++; toast(f.name + ": " + (e.message || "failed"), true); });
+        });
+      });
+      chain.then(function () { toast(okN + " added, " + skipN + " already there" + (failN ? ", " + failN + " failed" : "") + "."); return refresh(); }).then(done, done);
     } else if (kind === "editsrc") {
       var es = byId(S.cur_sources, id);
       act(sb.from("cur_sources").update({ checked: d.checked, checked_on: d.checked === "from_memory" ? null : (es && es.checked === d.checked && es.checked_on) || todayStr(), notes: nul(d.notes) }).eq("id", id), "Source updated.").then(refresh).then(done, done);
