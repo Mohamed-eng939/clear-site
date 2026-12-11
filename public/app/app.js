@@ -2415,7 +2415,7 @@
     var sf = UI.srcf || "all";
     var rows = S.cur_sources.filter(function (x) { return sf === "all" || x.kind === sf; }).map(function (x) {
       return '<div class="card"><div class="l1"><span class="t">' + (x.url ? '<a href="' + esc(x.url) + '" target="_blank" rel="noopener">' + esc(x.title) + "</a>" : esc(x.title)) + '</span><span class="pills"><span class="pill">' + esc(SRC_KINDS[x.kind] || x.kind) + '</span><span class="pill ' + (x.checked === "from_memory" ? "warn" : "ok") + '">' + esc(SRC_CHECKED[x.checked]) + (x.checked_on ? " " + esc(x.checked_on) : "") + "</span></span></div>" +
-        '<span class="hint">' + esc(x.publisher || "") + (x.used_for ? " · " + esc(x.used_for) : "") + "</span>" + (x.licence ? '<span class="hint">Licence: ' + esc(x.licence) + "</span>" : "") + (x.notes ? "<p>" + esc(x.notes) + "</p>" : "") + (window.CLEAR_TC ? window.CLEAR_TC.accessPanel("source", x.id) : "") +
+        '<span class="hint">' + esc(x.publisher || "") + (x.used_for ? " · " + esc(x.used_for) : "") + "</span>" + (x.licence ? '<span class="hint">Licence: ' + esc(x.licence) + "</span>" : "") + (x.notes ? "<p>" + esc(x.notes) + "</p>" : "") + '<details class="acc"><summary>Edit notes and status</summary><form data-form="editsrc" data-id="' + x.id + '"><div class="f"><label for="sn' + x.id + '">Status</label><select id="sn' + x.id + '" name="checked">' + opt(Object.keys(SRC_CHECKED), x.checked, SRC_CHECKED) + '</select></div><div class="f wide"><label for="sm' + x.id + '">Notes (leave empty to remove them)</label><textarea id="sm' + x.id + '" name="notes">' + esc(x.notes || "") + '</textarea></div><div class="acts" style="margin-top:8px"><button class="btn sm" type="submit">Save</button></div></form></details>' + (window.CLEAR_TC ? window.CLEAR_TC.accessPanel("source", x.id) : "") +
         '<div class="acts">' + (x.file_path ? '<button type="button" class="btn sm" data-act="opensrc" data-id="' + x.id + '">Open file</button>' : "") + '<button type="button" class="btn danger sm" data-act="delsrc" data-id="' + x.id + '">Delete</button></div></div>';
     }).join("");
     function lvRow(lv) {
@@ -2550,6 +2550,9 @@
       act(sb.from("assignments").insert({ student_id: d.student_id, title: d.title, instructions: nul(d.instructions), due_on: nul(d.due_on) }), "Homework assigned.").then(refresh).then(done, done);
     } else if (kind === "hwfeedback") {
       act(sb.from("assignments").update({ feedback: d.feedback, status: "reviewed", reviewed_at: new Date().toISOString() }).eq("id", id), "Feedback sent.").then(refresh).then(done, done);
+    } else if (kind === "editsrc") {
+      var es = byId(S.cur_sources, id);
+      act(sb.from("cur_sources").update({ checked: d.checked, checked_on: d.checked === "from_memory" ? null : (es && es.checked === d.checked && es.checked_on) || todayStr(), notes: nul(d.notes) }).eq("id", id), "Source updated.").then(refresh).then(done, done);
     } else if (kind === "addsrc") {
       var sfile = d.file && d.file.size ? d.file : null, smime = null, spath = null;
       if (sfile) { smime = checkFile(sfile); if (!smime) return done(), true; spath = "sources/" + uid() + "-" + sfile.name.replace(/[^\w.\-]+/g, "-"); toast("Uploading " + sfile.name + "…"); }
