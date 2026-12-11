@@ -483,7 +483,7 @@
   function shell(inner, current) {
     var admin = me.role === "admin", r = route();
     var nav = admin
-      ? [["today", "Today"], ["students", "Students"], ["teachers", "Teachers" + (window.CLEAR_TC && window.CLEAR_TC.badge() ? " (" + window.CLEAR_TC.badge() + ")" : "")], ["clients", "Clients"], ["lessons", "Lessons"], ["academic", "Clear Academic"], ["placement", "Placement"], ["payments", "Payments"], ["account", "Account"]]
+      ? [["today", "Today"], ["students", "Students"], ["teachers", "Staff" + (window.CLEAR_TC && window.CLEAR_TC.badge() ? " (" + window.CLEAR_TC.badge() + ")" : "")], ["clients", "Clients"], ["lessons", "Lessons"], ["academic", "Clear Academic"], ["placement", "Placement"], ["payments", "Payments"], ["account", "Account"]]
       : me.role === "teacher" ? [["me", "My teaching"]] : [["me", "My learning"]];
     var subs = subsFor(current, r, inner), title = "";
     var navHtml = nav.map(function (n) {
@@ -1907,7 +1907,7 @@
   /* ---- one lesson: details, files, send */
   function curFileRow(f) {
     return '<div class="card" id="cf' + f.id + '"><div class="l1"><span class="t">' + esc(f.title) + '</span><span class="pills"><span class="pill">' + esc(CKINDS[f.kind] || f.kind) + '</span><span class="pill ' + (f.for_student ? "ok" : "warn") + '">' + (f.for_student ? "Student can receive" : "Teacher only") + "</span></span></div>" +
-      '<span class="hint">' + esc(f.file_name) + " · " + esc(fmtSize(f.size_bytes)) + "</span>" +
+      '<span class="hint">' + esc(f.file_name) + " · " + esc(fmtSize(f.size_bytes)) + "</span>" + (window.CLEAR_TC ? window.CLEAR_TC.accessPanel("kit_file", f.id) : "") +
       '<div class="acts">' + (/^audio\//.test(f.mime || "") ? '<button type="button" class="btn sm" data-act="playcur" data-id="' + f.id + '">Play here</button>' : "") + (viewableCopy(f) ? '<button type="button" class="btn sm" data-act="viewcur" data-id="' + f.id + '">View</button>' : "") + (window.CLEAR_SL ? window.CLEAR_SL.pptxBtn(f) : "") + '<button type="button" class="btn sm sec" data-act="opencur" data-id="' + f.id + '">Open or download</button><button type="button" class="btn sm sec" data-act="togcur" data-id="' + f.id + '">' + (f.for_student ? "Make teacher only" : "Let student receive") + '</button><button type="button" class="btn danger sm" data-act="delcur" data-id="' + f.id + '">Delete</button></div></div>';
   }
   function acLesson(l) {
@@ -2414,7 +2414,7 @@
   function acSources() {
     var rows = S.cur_sources.map(function (x) {
       return '<div class="card"><div class="l1"><span class="t">' + (x.url ? '<a href="' + esc(x.url) + '" target="_blank" rel="noopener">' + esc(x.title) + "</a>" : esc(x.title)) + '</span><span class="pills"><span class="pill">' + esc(SRC_KINDS[x.kind] || x.kind) + '</span><span class="pill ' + (x.checked === "from_memory" ? "warn" : "ok") + '">' + esc(SRC_CHECKED[x.checked]) + (x.checked_on ? " " + esc(x.checked_on) : "") + "</span></span></div>" +
-        '<span class="hint">' + esc(x.publisher || "") + (x.used_for ? " · " + esc(x.used_for) : "") + "</span>" + (x.licence ? '<span class="hint">Licence: ' + esc(x.licence) + "</span>" : "") + (x.notes ? "<p>" + esc(x.notes) + "</p>" : "") +
+        '<span class="hint">' + esc(x.publisher || "") + (x.used_for ? " · " + esc(x.used_for) : "") + "</span>" + (x.licence ? '<span class="hint">Licence: ' + esc(x.licence) + "</span>" : "") + (x.notes ? "<p>" + esc(x.notes) + "</p>" : "") + (window.CLEAR_TC ? window.CLEAR_TC.accessPanel("source", x.id) : "") +
         '<div class="acts">' + (x.file_path ? '<button type="button" class="btn sm" data-act="opensrc" data-id="' + x.id + '">Open file</button>' : "") + '<button type="button" class="btn danger sm" data-act="delsrc" data-id="' + x.id + '">Delete</button></div></div>';
     }).join("");
     var lvls = S.cur_levels.map(function (lv) {

@@ -10,7 +10,11 @@
   var WARN = { verbal: "Verbal", written: "Written", final: "Final" };
   var DOW = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
   var MARKS = { completed: "Delivered", no_show: "Student no-show", late_cancel: "Late cancel by student", moved: "Moved" };
-  var T = { loaded: false, loading: false, teachers: [], links: [], slots: [], reqs: [], warns: [], notes: {}, lessons: [], hw: [], students: [], roster: [], me: null, curLessons: [], curFiles: [], afiles: [] };
+  var T = { loaded: false, loading: false, teachers: [], links: [], slots: [], reqs: [], warns: [], notes: {}, lessons: [], hw: [], students: [], roster: [], me: null, curLessons: [], curFiles: [], afiles: [], staff: [], rules: [], dept: "all" };
+  var DEPTS = { academic: "Academic department", financial: "Financial department", sales: "Sales department", marketing: "Marketing department", admins: "Admins department", other: "Other (by position)" };
+  var STAFF_DEPTS = { financial: DEPTS.financial, sales: DEPTS.sales, marketing: DEPTS.marketing, admins: DEPTS.admins, other: DEPTS.other };
+  var CTYPES = { full_time: "Full time", part_time: "Part time", contractor: "Contractor" };
+  var PAYB = { monthly: "Monthly salary", per_project: "Per project" };
 
   function A() { return window.__clear.api(); }
   function E(s) { return A().esc(s); }
@@ -43,7 +47,9 @@
       q(sb.from("teacher_notes").select("*")),
       q(sb.from("lessons").select("id,student_id,teacher_id,starts_at,duration_min,status,topic,marked_at,cur_lesson_id").not("teacher_id", "is", null).order("starts_at", { ascending: true })),
       q(sb.from("assignments").select("id,student_id,title,status,submitted_at,reviewed_at,feedback,reviewed_by_teacher")),
-      q(sb.from("students").select("id,full_name,status"))
+      q(sb.from("students").select("id,full_name,status")),
+      q(sb.from("staff").select("*").order("created_at", { ascending: true })),
+      q(sb.from("access_rules").select("*"))
     ] : [
       q(sb.from("teachers").select("*")),
       q(sb.from("teacher_students").select("*")),
@@ -61,7 +67,7 @@
       T.teachers = r[0]; T.links = r[1]; T.slots = r[2]; T.reqs = r[3]; T.warns = r[4];
       if (isAdmin) {
         T.notes = {}; r[5].forEach(function (n) { T.notes[n.teacher_id] = n.body; });
-        T.lessons = r[6]; T.hw = r[7]; T.students = r[8];
+        T.lessons = r[6]; T.hw = r[7]; T.students = r[8]; T.staff = r[9] || []; T.rules = r[10] || [];
       } else {
         T.me = r[0][0] || null; T.roster = r[5]; T.lessons = r[6]; T.hw = r[7]; T.afiles = r[8]; T.curLessons = r[9]; T.curFiles = r[10];
       }
@@ -131,7 +137,7 @@
         '<span class="hint">' + E(t.email) + (t.agreement ? " · " + E(t.agreement) : "") + '</span><div class="pills">' + flags.join("") + "</div>" +
         '<div class="acts"><button type="button" class="btn sm" data-act="tc_open_t" data-id="' + t.id + '">Open</button></div></div>';
     }).join("");
-    return '<div class="panel"><div><h2>Teachers</h2><p class="hint">Freelance teachers. A teacher sees only the students you assign, never their phone, email or payments. Feedback is marked late after ' + FB_HOURS + " hours.</p></div>" +
+    return '<div class="panel"><div><h2>Academic department: teachers</h2><p class="hint">Freelance teachers. A teacher sees only the students you assign, never their phone, email or payments. Feedback is marked late after ' + FB_HOURS + " hours.</p></div>" +
       '<div class="cards">' + (rows || '<p class="hint">No teachers yet. Add the first one below.</p>') + "</div>" +
       (window.CLEAR_SL && window.CLEAR_SL.copiesPanel ? window.CLEAR_SL.copiesPanel() : "") +
       '<div class="sec"><h3>Add a teacher</h3><form data-form="tc_add" class="addbox"><div class="fields">' +
@@ -267,7 +273,67 @@
   /* ------------------------------------------------------------ plug-in points */
   function view(r) {
     if (!T.loaded) { load(); return '<p class="hint" style="padding:40px 0">Loading…</p>'; }
-    return r.a ? adminProfile(r.a) : adminList();
+    return r.a ? adminProfile(r.a) : staffPage();
+  }
+
+  /* ------------------------------------------------------------ admin: staff by department */
+  function staffForm(st) {
+    var id = st ? "e" + st.id : "n", v = function (k, d) { return st && st[k] != null ? st[k] : (d == null ? "" : d); };
+    return '<div class="fields">' +
+      fld("sf1" + id, "Full name", inp("sf1" + id, "full_name", v("full_name"), "text", " required")) + fld("sf2" + id, "Email (their sign-in later)", inp("sf2" + id, "email", v("email"), "email", " required")) +
+      fld("sf3" + id, "Phone", inp("sf3" + id, "phone", v("phone"))) +
+      fld("sf4" + id, "Department", '<select id="sf4' + id + '" name="department">' + opts(STAFF_DEPTS, st ? st.department : (STAFF_DEPTS[T.dept] ? T.dept : "financial")) + "</select>") +
+      fld("sf5" + id, "Position", inp("sf5" + id, "position", v("position"), "text", ' required placeholder="Accountant"')) +
+      fld("sf6" + id, "Contract", '<select id="sf6' + id + '" name="contract_type">' + opts(CTYPES, v("contract_type", "full_time")) + "</select>") +
+      fld("sf7" + id, "Paid", '<select id="sf7' + id + '" name="pay_basis">' + opts(PAYB, v("pay_basis", "monthly")) + '</select><span class="hint">Only teachers are paid by the hour.</span>') +
+      fld("sf8" + id, "Amount", inp("sf8" + id, "pay_amount", v("pay_amount"), "number", ' step="0.01" min="0"')) + fld("sf9" + id, "Currency", inp("sf9" + id, "currency", v("currency", "EGP"))) +
+      fld("sf10" + id, "Start date", inp("sf10" + id, "start_date", v("start_date"), "date")) + fld("sf11" + id, "End date", inp("sf11" + id, "end_date", v("end_date"), "date")) +
+      (st ? fld("sf12" + id, "Status", '<select id="sf12' + id + '" name="status">' + opts(TST, st.status) + "</select>") : "") +
+      fld("sf13" + id, "Contract notes", ta("sf13" + id, "notes", v("notes"), 60), true) + "</div>";
+  }
+  function staffCard(st) {
+    return '<div class="card"><div class="l1"><span class="t">' + E(st.full_name) + '</span><span class="pills">' + pill(DEPTS[st.department] || st.department) + pill(st.position) + pill(TST[st.status] || st.status, st.status === "active" ? "ok" : "") + "</span></div>" +
+      '<span class="hint">' + E(st.email) + " · " + E(CTYPES[st.contract_type] || "") + (st.pay_amount != null ? " · " + E(PAYB[st.pay_basis] || "") + " " + E(st.pay_amount) + " " + E(st.currency) : "") + (st.start_date ? " · from " + E(day(st.start_date)) : "") + (st.end_date ? " to " + E(day(st.end_date)) : "") + "</span>" +
+      '<details style="margin-top:6px"><summary class="hint" style="cursor:pointer">Contract and details</summary><form data-form="tc_st_save" data-id="' + st.id + '">' + staffForm(st) + '<div class="acts" style="margin-top:8px"><button class="btn sm" type="submit">Save</button><button type="button" class="btn danger sm" data-act="tc_st_del" data-id="' + st.id + '">Delete</button></div></form></details></div>';
+  }
+  function staffPage() {
+    var tabs = '<div class="acts" style="flex-wrap:wrap;margin-bottom:10px">' + [["all", "All staff"]].concat(Object.keys(DEPTS).map(function (k) { return [k, DEPTS[k]]; })).map(function (x) {
+      var n = x[0] === "all" ? T.teachers.length + T.staff.length : x[0] === "academic" ? T.teachers.length : T.staff.filter(function (m) { return m.department === x[0]; }).length;
+      return '<button type="button" class="btn sm' + (T.dept === x[0] ? "" : " sec") + '" data-act="tc_dept" data-v="' + x[0] + '">' + E(x[1]) + " (" + n + ")</button>";
+    }).join("") + "</div>";
+    if (T.dept === "academic") return '<div class="panel"><div><h2>Staff</h2></div>' + tabs + "</div>" + adminList();
+    var list = T.staff.filter(function (m) { return T.dept === "all" || m.department === T.dept; });
+    var tcards = T.dept === "all" ? T.teachers.map(function (t) {
+      return '<div class="card"><div class="l1"><span class="t">' + E(t.full_name) + '</span><span class="pills">' + pill(DEPTS.academic) + pill("Teacher") + pill(TST[t.status] || t.status, t.status === "active" ? "ok" : "") + "</span></div>" +
+        '<span class="hint">' + E(t.email) + (t.rate_per_lesson != null ? " · Hourly teacher: " + E(t.rate_per_lesson) + " " + E(t.currency) + " per lesson" : "") + '</span><div class="acts"><button type="button" class="btn sm" data-act="tc_open_t" data-id="' + t.id + '">Open</button></div></div>';
+    }).join("") : "";
+    return '<div class="panel"><div><h2>Staff</h2><p class="hint">Everyone who works for the academy. Teachers are always in the Academic department and are paid by the hour. Everyone else has a contract with a monthly or per-project payment. The Sales, Marketing and Admins departments are ready for when you hire.</p></div>' + tabs +
+      '<div class="cards">' + (tcards + list.map(staffCard).join("") || '<p class="hint">Nobody in this department yet.</p>') + "</div>" +
+      '<div class="sec"><h3>Add an employee</h3><form data-form="tc_st_add" class="addbox">' + staffForm(null) + '<div class="acts"><button class="btn" type="submit">Add employee</button></div></form><p class="hint">To add a teacher, open the Academic department tab.</p></div></div>';
+  }
+
+  /* ------------------------------------------------------------ access rules for a source or a kit file */
+  function granteeName(r) {
+    if (r.grantee_kind === "department") return DEPTS[r.grantee] || r.grantee;
+    if (r.grantee_kind === "teacher") { var t = byId(T.teachers, r.grantee); return t ? t.full_name + " (teacher)" : "A teacher"; }
+    var m = byId(T.staff, r.grantee); return m ? m.full_name + " (" + m.position + ")" : "An employee";
+  }
+  function accessPanel(kind, rid) {
+    if (!admin()) return "";
+    if (!T.loaded) { load(); return '<span class="hint">Loading access…</span>'; }
+    var rules = T.rules.filter(function (r) { return r.resource_kind === kind && r.resource_id === rid; });
+    var chk = function (n, on) { return '<label style="margin-right:12px"><input type="checkbox" name="' + n + '" value="1"' + (on ? " checked" : "") + "> " + { can_view: "View", can_edit: "Edit", can_download: "Download" }[n] + "</label>"; };
+    var rows = rules.map(function (r) {
+      return '<form data-form="tc_acc_save" data-id="' + r.id + '" style="display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:6px 0"><b style="min-width:200px">' + E(granteeName(r)) + "</b>" + chk("can_view", r.can_view) + chk("can_edit", r.can_edit) + chk("can_download", r.can_download) +
+        '<button class="btn sm" type="submit">Save</button><button type="button" class="btn danger sm" data-act="tc_acc_del" data-id="' + r.id + '">Remove</button></form>';
+    }).join("");
+    var gopts = Object.keys(DEPTS).map(function (k) { return '<option value="department:' + k + '">' + E(DEPTS[k]) + "</option>"; }).join("") +
+      T.teachers.map(function (t) { return '<option value="teacher:' + t.id + '">' + E(t.full_name) + " (teacher)</option>"; }).join("") +
+      T.staff.map(function (m) { return '<option value="staff:' + m.id + '">' + E(m.full_name) + " (" + E(m.position) + ")</option>"; }).join("");
+    return '<details style="margin-top:6px"><summary class="hint" style="cursor:pointer">Access (' + (rules.length ? rules.length + " rule" + (rules.length > 1 ? "s" : "") : "only you") + ")</summary>" +
+      (rows || '<p class="hint">Only you can open this. Add a department or a person to share it.</p>') +
+      '<form data-form="tc_acc_add" data-id="' + rid + '" style="display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:8px"><input type="hidden" name="kind" value="' + kind + '"><select name="grantee" aria-label="Who">' + gopts + "</select>" + chk("can_view", true) + chk("can_edit", false) + chk("can_download", false) + '<button class="btn sm sec" type="submit">Give access</button></form>' +
+      '<p class="hint">Download is shown or hidden in the app. People with View can open the file on screen.</p></details>';
   }
   function after(p, msg, done) {
     return A().act(p, msg).then(function () { reload(); }).then(done, done);
@@ -279,6 +345,9 @@
     var sb = A().sb;
     if (a === "tc_open_t") { location.hash = "#/teachers/" + id; return true; }
     if (a === "tc_back") { location.hash = "#/teachers"; return true; }
+    if (a === "tc_dept") { T.dept = v || "all"; A().render(); return true; }
+    if (a === "tc_st_del") { A().ask("Delete this employee record?", "Delete").then(function (ok) { if (ok) A().act(sb.from("staff").delete().eq("id", id), "Employee deleted.").then(reload); }); return true; }
+    if (a === "tc_acc_del") { A().act(sb.from("access_rules").delete().eq("id", id), "Access removed.").then(reload); return true; }
     if (a === "tc_start") { var sl = byId(T.lessons, id); if (sl) A().startSession(sl, studentName(sl.student_id), reload); return true; }
     if (a === "tc_open") {
       var w = window.open("", "_blank");
@@ -308,6 +377,16 @@
     var sb = A().sb;
     if (kind.indexOf("tc_") !== 0) return false;
     if (kind === "tc_add") { after(sb.from("teachers").insert({ full_name: d.full_name, email: d.email.toLowerCase(), phone: nz(d.phone), start_date: nz(d.start_date), rate_per_lesson: num(d.rate_per_lesson), currency: d.currency || "EGP", weekly_hours: num(d.weekly_hours), agreement: nz(d.agreement) }), "Teacher added.", done); return true; }
+    if (kind === "tc_st_add" || kind === "tc_st_save") {
+      var row = { full_name: d.full_name, email: String(d.email || "").toLowerCase(), phone: nz(d.phone), department: d.department, position: d.position, contract_type: d.contract_type, pay_basis: d.pay_basis, pay_amount: num(d.pay_amount), currency: d.currency || "EGP", start_date: nz(d.start_date), end_date: nz(d.end_date), notes: nz(d.notes) };
+      if (kind === "tc_st_save") { row.status = d.status; after(sb.from("staff").update(row).eq("id", id), "Saved.", done); } else after(sb.from("staff").insert(row), "Employee added.", done);
+      return true;
+    }
+    if (kind === "tc_acc_add") {
+      var g = String(d.grantee || "").split(":");
+      after(sb.from("access_rules").upsert({ resource_kind: d.kind, resource_id: id, grantee_kind: g[0], grantee: g.slice(1).join(":"), can_view: !!d.can_view, can_edit: !!d.can_edit, can_download: !!d.can_download }, { onConflict: "resource_kind,resource_id,grantee_kind,grantee" }), "Access saved.", done); return true;
+    }
+    if (kind === "tc_acc_save") { after(sb.from("access_rules").update({ can_view: !!d.can_view, can_edit: !!d.can_edit, can_download: !!d.can_download }).eq("id", id), "Access saved.", done); return true; }
     if (kind === "tc_save") { after(sb.from("teachers").update({ full_name: d.full_name, email: d.email.toLowerCase(), phone: nz(d.phone), status: d.status, start_date: nz(d.start_date), end_date: nz(d.end_date), rate_per_lesson: num(d.rate_per_lesson), currency: d.currency || "EGP", weekly_hours: num(d.weekly_hours), agreement: nz(d.agreement), bio: nz(d.bio) }).eq("id", id), "Saved.", done); return true; }
     if (kind === "tc_assign") {
       A().act(sb.from("teacher_students").insert({ teacher_id: id, student_id: d.student_id }), "Assigned.").then(function () {
@@ -357,5 +436,5 @@
     return false;
   }
 
-  window.CLEAR_TC = { teachersList: function () { return T.teachers.filter(function (t) { return t.status !== "ended"; }); }, teacherName: function (id) { var t = byId(T.teachers, id); return t ? t.full_name : ""; }, view: view, portal: portal, click: click, submit: submit, change: change, badge: badge, ensure: function () { load(); }, lessonTeacherSelect: lessonTeacherSelect, reset: function () { T.loaded = false; T.loading = false; } };
+  window.CLEAR_TC = { accessPanel: accessPanel, teachersList: function () { return T.teachers.filter(function (t) { return t.status !== "ended"; }); }, teacherName: function (id) { var t = byId(T.teachers, id); return t ? t.full_name : ""; }, view: view, portal: portal, click: click, submit: submit, change: change, badge: badge, ensure: function () { load(); }, lessonTeacherSelect: lessonTeacherSelect, reset: function () { T.loaded = false; T.loading = false; } };
 })();
