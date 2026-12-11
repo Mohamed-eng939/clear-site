@@ -3,7 +3,7 @@
 (function () {
   "use strict";
   var BANDS = ["pre_a1", "a1_1", "a1_2", "a1_3", "a2", "b1", "b2"];
-  var BL = { pre_a1: "Pre-A1", a1_1: "A1.1", a1_2: "A1.2", a1_3: "A1.3", a2: "A2", b1: "B1", b2: "B2", custom: "Custom path (above B2)" };
+  var BL = { pre_a1: "Pre-A1", a1_1: "A1.L1", a1_2: "A1.L2", a1_3: "A1.L3", a2: "A2", b1: "B1", b2: "B2", custom: "Custom path (above B2)" };
   var LST = { new: "New", test_started: "Test started", test_completed: "Test completed", speaking_reviewed: "Speaking reviewed", report_sent: "Report sent", contacted: "Contacted", booked: "Booked", enrolled: "Enrolled", lost: "Lost" };
   var PROG = { general: "General English", business: "Business English", conversation: "Conversation", esp: "ESP", ielts_general: "IELTS General Training", ielts_academic: "IELTS Academic" };
   var SEC = { vocab_grammar: "Vocabulary and grammar", reading: "Reading", listening: "Listening" };

@@ -730,7 +730,7 @@
       '<div class="f"><label for="d6b">CLEAR level (what she sees)</label><select id="d6b" name="level_code"><option value="">Not set</option>' + S.cur_levels.map(function (lv) { return '<option value="' + esc(lv.code) + '"' + (s.level_code === lv.code ? " selected" : "") + ">" + esc(lv.code + " " + lv.name) + "</option>"; }).join("") + "</select></div>" +
       '<div class="f"><label for="d7">Status</label><select id="d7" name="status">' + opt(Object.keys(STATUS), s.status, STATUS) + "</select></div>" +
       '<div class="f"><label for="d9">Payment due flag</label><select id="d9" name="payment_due"><option value="">No</option><option value="1"' + (s.payment_due ? " selected" : "") + '>Yes: show reminder at top of her account</option></select></div>' +
-      '<div class="f"><label for="d10">What is due (shown to student)</label><input id="d10" name="payment_due_note" placeholder="e.g. Level A1.2" value="' + esc(s.payment_due_note || "") + '"></div>' +
+      '<div class="f"><label for="d10">What is due (shown to student)</label><input id="d10" name="payment_due_note" placeholder="e.g. Level A1.L2" value="' + esc(s.payment_due_note || "") + '"></div>' +
       '<div class="f wide"><label for="d8">Goal</label><textarea id="d8" name="goal">' + esc(s.goal) + "</textarea></div></div>" +
       '<div class="acts" style="margin-top:12px"><button class="btn" type="submit">Save details</button>' + (s.phone ? '<a class="btn sec" href="' + esc(waLink(s.phone)) + '" target="_blank" rel="noopener">Open WhatsApp chat</a>' : "") + "</div></form></div>" + levelResultSection(s);
   }
@@ -1557,7 +1557,7 @@
   }
   /* the lesson that is about to start (15 minutes before) or on now: a big Join button on the student's home */
   /* ------------------------------------------------------------ student view helpers: arrows, see more/less, today's session */
-  var LEVEL_NAMES = { "A1.1": "Foundations", "A1.2": "Daily life", "A1.3": "Doing things", "SP": "Special lessons", "GT": "IELTS General Training", "Other": "Earlier reports" };
+  var LEVEL_NAMES = { "A1.L1": "Foundations", "A1.L2": "Daily life", "A1.L3": "Doing things", "SP": "Special lessons", "GT": "IELTS General Training", "Other": "Earlier reports" };
   function foldOpen(key, dflt) { UI.fold = UI.fold || {}; return UI.fold[key] === undefined ? !!dflt : !!UI.fold[key]; }
   /* a row with an arrow: points right when closed, down when open (state kept in UI.fold across redraws) */
   function arrowRow(key, head, body, opts) {
@@ -2201,69 +2201,69 @@
   /* ---- bulk import: pick files, they are matched by file name to a lesson, kind and audience */
   var T_ = "Titles of audio come from the audioscripts in the Teacher's Notes, not from listening.";
   var IMPORT_MAP = [
-    { re: /^CLEAR_A1-1_L01_Slides\.pptx$/i, lesson: "A1.1:1", kind: "slides", title: "Lesson 1 class slides (17)", student: true },
-    { re: /^CLEAR_A1-1_L01_Slides\.pdf$/i, lesson: "A1.1:1", kind: "slides", title: "Lesson 1 class slides (view online)", student: true },
-    { re: /^CLEAR_A1-1_L01_Handout\.pdf$/i, lesson: "A1.1:1", kind: "handout", title: "Lesson 1 handout", student: true },
-    { re: /^CLEAR_A1-1_L01_Homework\.pdf$/i, lesson: "A1.1:1", kind: "homework", title: "Lesson 1 homework sheet", student: true },
-    { re: /^CLEAR_A1-1_L01_Teacher_Pack\.pdf$/i, lesson: "A1.1:1", kind: "notes", title: "Lesson 1 Teacher Pack (private)", student: false },
-    { re: /^CLEAR_A1-1_L01_Navigate_pages_TEACHER_ONLY\.pdf$/i, lesson: "A1.1:1", kind: "other", title: "Navigate Coursebook pages 6-7 and 30-31 (screen-share only)", student: false },
-    { re: /^CLEAR_A1-1_L02_Slides\.pptx$/i, lesson: "A1.1:2", kind: "slides", title: "Lesson 2 class slides (18)", student: true },
-    { re: /^CLEAR_A1-1_L02_Slides\.pdf$/i, lesson: "A1.1:2", kind: "slides", title: "Lesson 2 class slides (view online)", student: true },
-    { re: /^CLEAR_A1-1_L02_Handout\.pdf$/i, lesson: "A1.1:2", kind: "handout", title: "Lesson 2 handout", student: true },
-    { re: /^CLEAR_A1-1_L02_Homework\.pdf$/i, lesson: "A1.1:2", kind: "homework", title: "Lesson 2 homework: school form and voice note", student: true },
-    { re: /^CLEAR_A1-1_L02_Teacher_Pack\.pdf$/i, lesson: "A1.1:2", kind: "notes", title: "Lesson 2 Teacher Pack (private)", student: false },
-    { re: /^CLEAR_A1-1_L02_Navigate_pages_TEACHER_ONLY\.pdf$/i, lesson: "A1.1:2", kind: "other", title: "Navigate Coursebook pages 8-11 (screen-share only)", student: false },
-    { re: /^Track_01_(09|1[0-9]|2[0-6])\.mp3$/i, lesson: "A1.1:2", kind: "audio", title: "Navigate audio unit 1.2 / 1.3 (track number as on your CD)", student: false },
-    { re: /^CLEAR_A1-1_L02_Phone_call_natural\.mp3$/i, lesson: "A1.1:2", kind: "audio", title: "Lesson 2 audio: the phone call (natural speed)", student: true },
-    { re: /^CLEAR_A1-1_L02_Phone_call_slow\.mp3$/i, lesson: "A1.1:2", kind: "audio", title: "Lesson 2 audio: the phone call (slow)", student: true },
-    { re: /^CLEAR_A1-1_L02_Phone_call_repeat_after_Mona\.mp3$/i, lesson: "A1.1:2", kind: "audio", title: "Lesson 2 audio: repeat after Mona (pauses)", student: true },
-    { re: /^CLEAR_A1-1_L03_Slides\.pptx$/i, lesson: "A1.1:3", kind: "slides", title: "Lesson 3 class slides (20)", student: true },
-    { re: /^CLEAR_A1-1_L03_Slides\.pdf$/i, lesson: "A1.1:3", kind: "slides", title: "Lesson 3 class slides (view online)", student: true },
-    { re: /^CLEAR_A1-1_L03_Handout\.pdf$/i, lesson: "A1.1:3", kind: "handout", title: "Lesson 3 handout", student: true },
-    { re: /^CLEAR_A1-1_L03_Homework\.pdf$/i, lesson: "A1.1:3", kind: "homework", title: "Lesson 3 homework: your child's bag", student: true },
-    { re: /^CLEAR_A1-1_L03_Teacher_Pack\.pdf$/i, lesson: "A1.1:3", kind: "notes", title: "Lesson 3 Teacher Pack (private)", student: false },
-    { re: /^CLEAR_A1-1_L03_Navigate_pages_TEACHER_ONLY\.pdf$/i, lesson: "A1.1:3", kind: "other", title: "Navigate Coursebook pages 16-17 (screen-share only)", student: false },
-    { re: /^CLEAR_A1-1_L03_School_list\.mp3$/i, lesson: "A1.1:3", kind: "audio", title: "Lesson 3 audio: the school list", student: true },
-    { re: /^CLEAR_A1-1_L03_Shop_dialogue_natural\.mp3$/i, lesson: "A1.1:3", kind: "audio", title: "Lesson 3 audio: the school shop (natural)", student: true },
-    { re: /^CLEAR_A1-1_L03_Shop_dialogue_slow\.mp3$/i, lesson: "A1.1:3", kind: "audio", title: "Lesson 3 audio: the school shop (slow)", student: true },
-    { re: /^CLEAR_A1-1_L03_Numbers_listening\.mp3$/i, lesson: "A1.1:3", kind: "audio", title: "Lesson 3 audio: listen and write the numbers", student: true },
-    { re: /^Track_02_0[1-9]\.mp3$/i, lesson: "A1.1:3", kind: "audio", title: "Navigate audio unit 2.1 (track number as on your CD)", student: false },
-    { re: /^CLEAR_A1-1_L04_Slides\.pptx$/i, lesson: "A1.1:4", kind: "slides", title: "Lesson 4 class slides (22)", student: true },
-    { re: /^CLEAR_A1-1_L04_Slides\.pdf$/i, lesson: "A1.1:4", kind: "slides", title: "Lesson 4 class slides (view online)", student: true },
-    { re: /^CLEAR_A1-1_L04_Handout\.pdf$/i, lesson: "A1.1:4", kind: "handout", title: "Lesson 4 handout", student: true },
-    { re: /^CLEAR_A1-1_L04_Homework\.pdf$/i, lesson: "A1.1:4", kind: "homework", title: "Lesson 4 homework: questions and answers for the 10 characters", student: true },
-    { re: /^CLEAR_A1-1_L04_Teacher_Pack\.pdf$/i, lesson: "A1.1:4", kind: "notes", title: "Lesson 4 Teacher Pack (private)", student: false },
-    { re: /^CLEAR_A1-1_L04_Navigate_pages_TEACHER_ONLY\.pdf$/i, lesson: "A1.1:4", kind: "other", title: "Navigate Coursebook pages 18-21 (screen-share only)", student: false },
-    { re: /^CLEAR_A1-1_L04_School_tour\.mp3$/i, lesson: "A1.1:4", kind: "audio", title: "Lesson 4 audio: the school tour", student: true },
-    { re: /^CLEAR_A1-1_L04_Phone_call_natural\.mp3$/i, lesson: "A1.1:4", kind: "audio", title: "Lesson 4 audio: phone call to school (natural)", student: true },
-    { re: /^CLEAR_A1-1_L04_Phone_call_slow\.mp3$/i, lesson: "A1.1:4", kind: "audio", title: "Lesson 4 audio: phone call to school (slow)", student: true },
-    { re: /^Track_02_1[3-9]\.mp3$/i, lesson: "A1.1:4", kind: "audio", title: "Navigate audio units 2.2-2.3 (track number as on your CD)", student: false },
-    { re: /^CLEAR_A1-1_L05_Slides\.pptx$/i, lesson: "A1.1:5", kind: "slides", title: "Lesson 5 class slides (23)", student: true },
-    { re: /^CLEAR_A1-1_L05_Slides\.pdf$/i, lesson: "A1.1:5", kind: "slides", title: "Lesson 5 class slides (view online)", student: true },
-    { re: /^CLEAR_A1-1_L05_Handout\.pdf$/i, lesson: "A1.1:5", kind: "handout", title: "Lesson 5 handout", student: true },
-    { re: /^CLEAR_A1-1_L05_Homework\.pdf$/i, lesson: "A1.1:5", kind: "homework", title: "Lesson 5 homework: my questions for the teacher", student: true },
-    { re: /^CLEAR_A1-1_L05_Teacher_Pack\.pdf$/i, lesson: "A1.1:5", kind: "notes", title: "Lesson 5 Teacher Pack (private)", student: false },
-    { re: /^CLEAR_A1-1_L05_Meeting_questions_natural\.mp3$/i, lesson: "A1.1:5", kind: "audio", title: "Lesson 5 audio: parent asks the teacher (natural)", student: true },
-    { re: /^CLEAR_A1-1_L05_Meeting_questions_slow\.mp3$/i, lesson: "A1.1:5", kind: "audio", title: "Lesson 5 audio: parent asks the teacher (slow)", student: true },
-    { re: /^CLEAR_A1-1_L05_Teacher_report\.mp3$/i, lesson: "A1.1:5", kind: "audio", title: "Lesson 5 audio: the teacher's report on Adam", student: true },
-    { re: /^CLEAR_A1-1_L06_Slides\.pptx$/i, lesson: "A1.1:6", kind: "slides", title: "Lesson 6 class slides (21)", student: true },
-    { re: /^CLEAR_A1-1_L06_Slides\.pdf$/i, lesson: "A1.1:6", kind: "slides", title: "Lesson 6 class slides (view online)", student: true },
-    { re: /^CLEAR_A1-1_L06_Handout\.pdf$/i, lesson: "A1.1:6", kind: "handout", title: "Lesson 6 handout", student: true },
-    { re: /^CLEAR_A1-1_L06_Meeting_card\.pdf$/i, lesson: "A1.1:6", kind: "handout", title: "Dina's Meeting Card (for Sunday 1 November)", student: true },
-    { re: /^CLEAR_A1-1_L06_Homework\.pdf$/i, lesson: "A1.1:6", kind: "homework", title: "Lesson 6 homework: before Sunday's meeting", student: true },
-    { re: /^CLEAR_A1-1_L06_Teacher_Pack\.pdf$/i, lesson: "A1.1:6", kind: "notes", title: "Lesson 6 Teacher Pack (private)", student: false },
-    { re: /^CLEAR_A1-1_L06_My_child_model\.mp3$/i, lesson: "A1.1:6", kind: "audio", title: "Lesson 6 audio: a mum describes her child", student: true },
-    { re: /^CLEAR_A1-1_L06_Tricky_teacher\.mp3$/i, lesson: "A1.1:6", kind: "audio", title: "Lesson 6 audio: a fast teacher", student: true },
-    { re: /^CLEAR_A1-1_L06_Full_meeting_natural\.mp3$/i, lesson: "A1.1:6", kind: "audio", title: "Lesson 6 audio: the full meeting (natural)", student: true },
-    { re: /^CLEAR_A1-1_L06_Full_meeting_slow\.mp3$/i, lesson: "A1.1:6", kind: "audio", title: "Lesson 6 audio: the full meeting (slow)", student: true },
-    { re: /^CLEAR_A1_Division_and_Navigate_map\.pdf$/i, lesson: "A1.1:1", kind: "notes", title: "A1 division (3 levels, 24 lessons) and Navigate content map", student: false },
-    { re: /^Track_01_02\.mp3$/i, lesson: "A1.1:1", kind: "audio", title: "Navigate track 1.2: Hello conversation, listen for stress", student: false },
-    { re: /^Track_01_03\.mp3$/i, lesson: "A1.1:1", kind: "audio", title: "Navigate track 1.3: repeat the conversation", student: false },
-    { re: /^Track_01_04\.mp3$/i, lesson: "A1.1:1", kind: "audio", title: "Navigate track 1.4: exercise 4 listening", student: false },
-    { re: /^Track_01_05\.mp3$/i, lesson: "A1.1:1", kind: "audio", title: "Navigate track 1.5: Havva and Paul", student: false },
-    { re: /^Track_01_06\.mp3$/i, lesson: "A1.1:1", kind: "audio", title: "Navigate track 1.6: check and repeat Havva and Paul", student: false },
-    { re: /^Track_01_07\.mp3$/i, lesson: "A1.1:1", kind: "audio", title: "Navigate track 1.7: Sunil and Julie (be)", student: false },
-    { re: /^Track_01_08\.mp3$/i, lesson: "A1.1:1", kind: "audio", title: "Navigate track 1.8: statements or questions", student: false },
+    { re: /^CLEAR_A1-1_L01_Slides\.pptx$/i, lesson: "A1.L1:1", kind: "slides", title: "Lesson 1 class slides (17)", student: true },
+    { re: /^CLEAR_A1-1_L01_Slides\.pdf$/i, lesson: "A1.L1:1", kind: "slides", title: "Lesson 1 class slides (view online)", student: true },
+    { re: /^CLEAR_A1-1_L01_Handout\.pdf$/i, lesson: "A1.L1:1", kind: "handout", title: "Lesson 1 handout", student: true },
+    { re: /^CLEAR_A1-1_L01_Homework\.pdf$/i, lesson: "A1.L1:1", kind: "homework", title: "Lesson 1 homework sheet", student: true },
+    { re: /^CLEAR_A1-1_L01_Teacher_Pack\.pdf$/i, lesson: "A1.L1:1", kind: "notes", title: "Lesson 1 Teacher Pack (private)", student: false },
+    { re: /^CLEAR_A1-1_L01_Navigate_pages_TEACHER_ONLY\.pdf$/i, lesson: "A1.L1:1", kind: "other", title: "Navigate Coursebook pages 6-7 and 30-31 (screen-share only)", student: false },
+    { re: /^CLEAR_A1-1_L02_Slides\.pptx$/i, lesson: "A1.L1:2", kind: "slides", title: "Lesson 2 class slides (18)", student: true },
+    { re: /^CLEAR_A1-1_L02_Slides\.pdf$/i, lesson: "A1.L1:2", kind: "slides", title: "Lesson 2 class slides (view online)", student: true },
+    { re: /^CLEAR_A1-1_L02_Handout\.pdf$/i, lesson: "A1.L1:2", kind: "handout", title: "Lesson 2 handout", student: true },
+    { re: /^CLEAR_A1-1_L02_Homework\.pdf$/i, lesson: "A1.L1:2", kind: "homework", title: "Lesson 2 homework: school form and voice note", student: true },
+    { re: /^CLEAR_A1-1_L02_Teacher_Pack\.pdf$/i, lesson: "A1.L1:2", kind: "notes", title: "Lesson 2 Teacher Pack (private)", student: false },
+    { re: /^CLEAR_A1-1_L02_Navigate_pages_TEACHER_ONLY\.pdf$/i, lesson: "A1.L1:2", kind: "other", title: "Navigate Coursebook pages 8-11 (screen-share only)", student: false },
+    { re: /^Track_01_(09|1[0-9]|2[0-6])\.mp3$/i, lesson: "A1.L1:2", kind: "audio", title: "Navigate audio unit 1.2 / 1.3 (track number as on your CD)", student: false },
+    { re: /^CLEAR_A1-1_L02_Phone_call_natural\.mp3$/i, lesson: "A1.L1:2", kind: "audio", title: "Lesson 2 audio: the phone call (natural speed)", student: true },
+    { re: /^CLEAR_A1-1_L02_Phone_call_slow\.mp3$/i, lesson: "A1.L1:2", kind: "audio", title: "Lesson 2 audio: the phone call (slow)", student: true },
+    { re: /^CLEAR_A1-1_L02_Phone_call_repeat_after_Mona\.mp3$/i, lesson: "A1.L1:2", kind: "audio", title: "Lesson 2 audio: repeat after Mona (pauses)", student: true },
+    { re: /^CLEAR_A1-1_L03_Slides\.pptx$/i, lesson: "A1.L1:3", kind: "slides", title: "Lesson 3 class slides (20)", student: true },
+    { re: /^CLEAR_A1-1_L03_Slides\.pdf$/i, lesson: "A1.L1:3", kind: "slides", title: "Lesson 3 class slides (view online)", student: true },
+    { re: /^CLEAR_A1-1_L03_Handout\.pdf$/i, lesson: "A1.L1:3", kind: "handout", title: "Lesson 3 handout", student: true },
+    { re: /^CLEAR_A1-1_L03_Homework\.pdf$/i, lesson: "A1.L1:3", kind: "homework", title: "Lesson 3 homework: your child's bag", student: true },
+    { re: /^CLEAR_A1-1_L03_Teacher_Pack\.pdf$/i, lesson: "A1.L1:3", kind: "notes", title: "Lesson 3 Teacher Pack (private)", student: false },
+    { re: /^CLEAR_A1-1_L03_Navigate_pages_TEACHER_ONLY\.pdf$/i, lesson: "A1.L1:3", kind: "other", title: "Navigate Coursebook pages 16-17 (screen-share only)", student: false },
+    { re: /^CLEAR_A1-1_L03_School_list\.mp3$/i, lesson: "A1.L1:3", kind: "audio", title: "Lesson 3 audio: the school list", student: true },
+    { re: /^CLEAR_A1-1_L03_Shop_dialogue_natural\.mp3$/i, lesson: "A1.L1:3", kind: "audio", title: "Lesson 3 audio: the school shop (natural)", student: true },
+    { re: /^CLEAR_A1-1_L03_Shop_dialogue_slow\.mp3$/i, lesson: "A1.L1:3", kind: "audio", title: "Lesson 3 audio: the school shop (slow)", student: true },
+    { re: /^CLEAR_A1-1_L03_Numbers_listening\.mp3$/i, lesson: "A1.L1:3", kind: "audio", title: "Lesson 3 audio: listen and write the numbers", student: true },
+    { re: /^Track_02_0[1-9]\.mp3$/i, lesson: "A1.L1:3", kind: "audio", title: "Navigate audio unit 2.1 (track number as on your CD)", student: false },
+    { re: /^CLEAR_A1-1_L04_Slides\.pptx$/i, lesson: "A1.L1:4", kind: "slides", title: "Lesson 4 class slides (22)", student: true },
+    { re: /^CLEAR_A1-1_L04_Slides\.pdf$/i, lesson: "A1.L1:4", kind: "slides", title: "Lesson 4 class slides (view online)", student: true },
+    { re: /^CLEAR_A1-1_L04_Handout\.pdf$/i, lesson: "A1.L1:4", kind: "handout", title: "Lesson 4 handout", student: true },
+    { re: /^CLEAR_A1-1_L04_Homework\.pdf$/i, lesson: "A1.L1:4", kind: "homework", title: "Lesson 4 homework: questions and answers for the 10 characters", student: true },
+    { re: /^CLEAR_A1-1_L04_Teacher_Pack\.pdf$/i, lesson: "A1.L1:4", kind: "notes", title: "Lesson 4 Teacher Pack (private)", student: false },
+    { re: /^CLEAR_A1-1_L04_Navigate_pages_TEACHER_ONLY\.pdf$/i, lesson: "A1.L1:4", kind: "other", title: "Navigate Coursebook pages 18-21 (screen-share only)", student: false },
+    { re: /^CLEAR_A1-1_L04_School_tour\.mp3$/i, lesson: "A1.L1:4", kind: "audio", title: "Lesson 4 audio: the school tour", student: true },
+    { re: /^CLEAR_A1-1_L04_Phone_call_natural\.mp3$/i, lesson: "A1.L1:4", kind: "audio", title: "Lesson 4 audio: phone call to school (natural)", student: true },
+    { re: /^CLEAR_A1-1_L04_Phone_call_slow\.mp3$/i, lesson: "A1.L1:4", kind: "audio", title: "Lesson 4 audio: phone call to school (slow)", student: true },
+    { re: /^Track_02_1[3-9]\.mp3$/i, lesson: "A1.L1:4", kind: "audio", title: "Navigate audio units 2.2-2.3 (track number as on your CD)", student: false },
+    { re: /^CLEAR_A1-1_L05_Slides\.pptx$/i, lesson: "A1.L1:5", kind: "slides", title: "Lesson 5 class slides (23)", student: true },
+    { re: /^CLEAR_A1-1_L05_Slides\.pdf$/i, lesson: "A1.L1:5", kind: "slides", title: "Lesson 5 class slides (view online)", student: true },
+    { re: /^CLEAR_A1-1_L05_Handout\.pdf$/i, lesson: "A1.L1:5", kind: "handout", title: "Lesson 5 handout", student: true },
+    { re: /^CLEAR_A1-1_L05_Homework\.pdf$/i, lesson: "A1.L1:5", kind: "homework", title: "Lesson 5 homework: my questions for the teacher", student: true },
+    { re: /^CLEAR_A1-1_L05_Teacher_Pack\.pdf$/i, lesson: "A1.L1:5", kind: "notes", title: "Lesson 5 Teacher Pack (private)", student: false },
+    { re: /^CLEAR_A1-1_L05_Meeting_questions_natural\.mp3$/i, lesson: "A1.L1:5", kind: "audio", title: "Lesson 5 audio: parent asks the teacher (natural)", student: true },
+    { re: /^CLEAR_A1-1_L05_Meeting_questions_slow\.mp3$/i, lesson: "A1.L1:5", kind: "audio", title: "Lesson 5 audio: parent asks the teacher (slow)", student: true },
+    { re: /^CLEAR_A1-1_L05_Teacher_report\.mp3$/i, lesson: "A1.L1:5", kind: "audio", title: "Lesson 5 audio: the teacher's report on Adam", student: true },
+    { re: /^CLEAR_A1-1_L06_Slides\.pptx$/i, lesson: "A1.L1:6", kind: "slides", title: "Lesson 6 class slides (21)", student: true },
+    { re: /^CLEAR_A1-1_L06_Slides\.pdf$/i, lesson: "A1.L1:6", kind: "slides", title: "Lesson 6 class slides (view online)", student: true },
+    { re: /^CLEAR_A1-1_L06_Handout\.pdf$/i, lesson: "A1.L1:6", kind: "handout", title: "Lesson 6 handout", student: true },
+    { re: /^CLEAR_A1-1_L06_Meeting_card\.pdf$/i, lesson: "A1.L1:6", kind: "handout", title: "Dina's Meeting Card (for Sunday 1 November)", student: true },
+    { re: /^CLEAR_A1-1_L06_Homework\.pdf$/i, lesson: "A1.L1:6", kind: "homework", title: "Lesson 6 homework: before Sunday's meeting", student: true },
+    { re: /^CLEAR_A1-1_L06_Teacher_Pack\.pdf$/i, lesson: "A1.L1:6", kind: "notes", title: "Lesson 6 Teacher Pack (private)", student: false },
+    { re: /^CLEAR_A1-1_L06_My_child_model\.mp3$/i, lesson: "A1.L1:6", kind: "audio", title: "Lesson 6 audio: a mum describes her child", student: true },
+    { re: /^CLEAR_A1-1_L06_Tricky_teacher\.mp3$/i, lesson: "A1.L1:6", kind: "audio", title: "Lesson 6 audio: a fast teacher", student: true },
+    { re: /^CLEAR_A1-1_L06_Full_meeting_natural\.mp3$/i, lesson: "A1.L1:6", kind: "audio", title: "Lesson 6 audio: the full meeting (natural)", student: true },
+    { re: /^CLEAR_A1-1_L06_Full_meeting_slow\.mp3$/i, lesson: "A1.L1:6", kind: "audio", title: "Lesson 6 audio: the full meeting (slow)", student: true },
+    { re: /^CLEAR_A1_Division_and_Navigate_map\.pdf$/i, lesson: "A1.L1:1", kind: "notes", title: "A1 division (3 levels, 24 lessons) and Navigate content map", student: false },
+    { re: /^Track_01_02\.mp3$/i, lesson: "A1.L1:1", kind: "audio", title: "Navigate track 1.2: Hello conversation, listen for stress", student: false },
+    { re: /^Track_01_03\.mp3$/i, lesson: "A1.L1:1", kind: "audio", title: "Navigate track 1.3: repeat the conversation", student: false },
+    { re: /^Track_01_04\.mp3$/i, lesson: "A1.L1:1", kind: "audio", title: "Navigate track 1.4: exercise 4 listening", student: false },
+    { re: /^Track_01_05\.mp3$/i, lesson: "A1.L1:1", kind: "audio", title: "Navigate track 1.5: Havva and Paul", student: false },
+    { re: /^Track_01_06\.mp3$/i, lesson: "A1.L1:1", kind: "audio", title: "Navigate track 1.6: check and repeat Havva and Paul", student: false },
+    { re: /^Track_01_07\.mp3$/i, lesson: "A1.L1:1", kind: "audio", title: "Navigate track 1.7: Sunil and Julie (be)", student: false },
+    { re: /^Track_01_08\.mp3$/i, lesson: "A1.L1:1", kind: "audio", title: "Navigate track 1.8: statements or questions", student: false },
     { re: /^CLEAR_IELTS-GT_L01_Slides\.pptx$/i, lesson: "GT:1", kind: "slides", title: "IELTS Session 1 slides: receptive orientation", student: true },
     { re: /^CLEAR_IELTS-GT_L01_Glossary_Handout\.pdf$/i, lesson: "GT:1", kind: "handout", title: "IELTS Session 1 glossary and language upgrade", student: true },
     { re: /^CLEAR_IELTS-GT_L01_Teacher_Pack_TEACHER_ONLY\.pdf$/i, lesson: "GT:1", kind: "notes", title: "IELTS Session 1 Teacher Pack (private)", student: false },
@@ -2340,12 +2340,12 @@
       '<p class="hint">Select the Session 1 kit and the audio tracks together (you can pick many files at once). Each file is matched by its name to the right lesson. Audio and the book pages are saved as teacher-only; slides, handout and homework are shareable with the student. Files already in a lesson are skipped. ' + esc(T_) + "</p>" +
       '<form data-form="importkit" class="addbox"><div class="fields"><div class="f wide"><label for="imf">Files from your device</label><input id="imf" name="files" type="file" multiple accept="' + FILE_ACCEPT + '" data-change="importpick"><span class="hint">Each up to 50 MB. ' + done + ' files stored so far.</span></div></div>' +
       '<div id="impplan" class="cards"></div>' +
-      '<label class="chk" style="display:flex;gap:8px;align-items:center;margin:10px 0"><input type="checkbox" name="fill1" value="1" checked> Also fill in lesson A1.1 number 1 with the Session 1 plan (title, aims, grammar, words, plan, homework)</label>' +
-      '<label class="chk" style="display:flex;gap:8px;align-items:center;margin:10px 0"><input type="checkbox" name="fill2" value="1" checked> Also fill in lesson A1.1 number 2 with the Session 2 plan</label>' +
-      '<label class="chk" style="display:flex;gap:8px;align-items:center;margin:10px 0"><input type="checkbox" name="fill3" value="1" checked> Also fill in lesson A1.1 number 3 with the Session 3 plan</label>' +
-      '<label class="chk" style="display:flex;gap:8px;align-items:center;margin:10px 0"><input type="checkbox" name="fill4" value="1" checked> Also fill in lesson A1.1 number 4 with the Session 4 plan</label>' +
-      '<label class="chk" style="display:flex;gap:8px;align-items:center;margin:10px 0"><input type="checkbox" name="fill5" value="1" checked> Also fill in lesson A1.1 number 5 with the Session 5 plan</label>' +
-      '<label class="chk" style="display:flex;gap:8px;align-items:center;margin:10px 0"><input type="checkbox" name="fill6" value="1" checked> Also fill in lesson A1.1 number 6 with the Session 6 plan</label>' +
+      '<label class="chk" style="display:flex;gap:8px;align-items:center;margin:10px 0"><input type="checkbox" name="fill1" value="1" checked> Also fill in lesson A1.L1 number 1 with the Session 1 plan (title, aims, grammar, words, plan, homework)</label>' +
+      '<label class="chk" style="display:flex;gap:8px;align-items:center;margin:10px 0"><input type="checkbox" name="fill2" value="1" checked> Also fill in lesson A1.L1 number 2 with the Session 2 plan</label>' +
+      '<label class="chk" style="display:flex;gap:8px;align-items:center;margin:10px 0"><input type="checkbox" name="fill3" value="1" checked> Also fill in lesson A1.L1 number 3 with the Session 3 plan</label>' +
+      '<label class="chk" style="display:flex;gap:8px;align-items:center;margin:10px 0"><input type="checkbox" name="fill4" value="1" checked> Also fill in lesson A1.L1 number 4 with the Session 4 plan</label>' +
+      '<label class="chk" style="display:flex;gap:8px;align-items:center;margin:10px 0"><input type="checkbox" name="fill5" value="1" checked> Also fill in lesson A1.L1 number 5 with the Session 5 plan</label>' +
+      '<label class="chk" style="display:flex;gap:8px;align-items:center;margin:10px 0"><input type="checkbox" name="fill6" value="1" checked> Also fill in lesson A1.L1 number 6 with the Session 6 plan</label>' +
       '<div class="acts"><button class="btn" type="submit">Upload the matched files</button></div></form></div></div>';
   }
   function importPick(t) {
@@ -2358,7 +2358,7 @@
   function importKit(done) {
     var inp = document.getElementById("imf"), fill = document.querySelector('[data-form="importkit"] [name="fill1"]');
     var todo = inp ? importPlan(inp.files).filter(function (x) { return x.m && x.les && !x.dup; }) : [];
-    var fillOn = fill && fill.checked, l1 = S.cur_levels.filter(function (x) { return x.code === "A1.1"; })[0];
+    var fillOn = fill && fill.checked, l1 = S.cur_levels.filter(function (x) { return x.code === "A1.L1"; })[0];
     var lesson1 = l1 ? S.cur_lessons.filter(function (x) { return x.level_id === l1.id && x.number === 1; })[0] : null;
     var fill2 = document.querySelector('[data-form="importkit"] [name="fill2"]'), fill2On = fill2 && fill2.checked;
     var lesson2 = l1 ? S.cur_lessons.filter(function (x) { return x.level_id === l1.id && x.number === 2; })[0] : null;
@@ -2415,7 +2415,7 @@
     var rows = S.cur_sources.map(function (x) {
       return '<div class="card"><div class="l1"><span class="t">' + (x.url ? '<a href="' + esc(x.url) + '" target="_blank" rel="noopener">' + esc(x.title) + "</a>" : esc(x.title)) + '</span><span class="pills"><span class="pill">' + esc(SRC_KINDS[x.kind] || x.kind) + '</span><span class="pill ' + (x.checked === "from_memory" ? "warn" : "ok") + '">' + esc(SRC_CHECKED[x.checked]) + (x.checked_on ? " " + esc(x.checked_on) : "") + "</span></span></div>" +
         '<span class="hint">' + esc(x.publisher || "") + (x.used_for ? " · " + esc(x.used_for) : "") + "</span>" + (x.licence ? '<span class="hint">Licence: ' + esc(x.licence) + "</span>" : "") + (x.notes ? "<p>" + esc(x.notes) + "</p>" : "") +
-        '<div class="acts"><button type="button" class="btn danger sm" data-act="delsrc" data-id="' + x.id + '">Delete</button></div></div>';
+        '<div class="acts">' + (x.file_path ? '<button type="button" class="btn sm" data-act="opensrc" data-id="' + x.id + '">Open file</button>' : "") + '<button type="button" class="btn danger sm" data-act="delsrc" data-id="' + x.id + '">Delete</button></div></div>';
     }).join("");
     var lvls = S.cur_levels.map(function (lv) {
       var ls = S.cur_lessons.filter(function (l) { return l.level_id === lv.id; }).sort(function (a, b) { return a.number - b.number; });
@@ -2500,7 +2500,8 @@
       if (!ok) return; var h = byId(S.assignments, id);
       Promise.resolve((function () { var ps = h ? afilesOf(h).map(function (f) { return f.path; }) : []; if (h && h.sub_path && ps.indexOf(h.sub_path) < 0) ps.push(h.sub_path); return ps.length ? sb.storage.from("materials").remove(ps) : null; })()).then(function () { return act(sb.from("assignments").delete().eq("id", id), "Homework deleted."); }).then(refresh);
     }); return true; }
-    if (a === "delsrc") { ask("Delete this source from the list?", "Delete").then(function (ok) { if (ok) act(sb.from("cur_sources").delete().eq("id", id), "Source deleted.").then(refresh); }); return true; }
+    if (a === "opensrc") { var os = byId(S.cur_sources, id); if (os && os.file_path) openStored(os.file_path, os.file_name, os.mime); return true; }
+    if (a === "delsrc") { ask("Delete this source from the list?", "Delete").then(function (ok) { if (ok) { var ds = byId(S.cur_sources, id); act(sb.from("cur_sources").delete().eq("id", id), "Source deleted.").then(function () { if (ds && ds.file_path) sb.storage.from("materials").remove([ds.file_path]); }).then(refresh); } }); return true; }
     if (a === "newcp") { newCheckpoint(id, v); return true; }
     return false;
   }
@@ -2543,7 +2544,18 @@
     } else if (kind === "hwfeedback") {
       act(sb.from("assignments").update({ feedback: d.feedback, status: "reviewed", reviewed_at: new Date().toISOString() }).eq("id", id), "Feedback sent.").then(refresh).then(done, done);
     } else if (kind === "addsrc") {
-      act(sb.from("cur_sources").insert({ title: d.title, kind: d.kind, publisher: nul(d.publisher), url: nul(d.url), used_for: nul(d.used_for), checked: d.checked, checked_on: d.checked === "from_memory" ? null : todayStr(), licence: nul(d.licence), notes: nul(d.notes), position: S.cur_sources.length + 1 }), "Source added.").then(refresh).then(done, done);
+      var sfile = d.file && d.file.size ? d.file : null, smime = null, spath = null;
+      if (sfile) { smime = checkFile(sfile); if (!smime) return done(), true; spath = "sources/" + uid() + "-" + sfile.name.replace(/[^\w.\-]+/g, "-"); toast("Uploading " + sfile.name + "…"); }
+      var srow = { title: d.title, kind: d.kind, publisher: nul(d.publisher), url: nul(d.url), used_for: nul(d.used_for), checked: d.checked, checked_on: d.checked === "from_memory" ? null : todayStr(), licence: nul(d.licence), notes: nul(d.notes), position: S.cur_sources.length + 1 };
+      (sfile ? sb.storage.from("materials").upload(spath, sfile, { contentType: smime, upsert: false }).then(function (r) {
+        if (r.error) throw new Error(r.error.message);
+        srow.file_path = spath; srow.file_name = sfile.name; srow.mime = smime; srow.size_bytes = sfile.size;
+      }) : Promise.resolve()).then(function () {
+        return sb.from("cur_sources").insert(srow);
+      }).then(function (r) {
+        if (r.error) { if (spath) sb.storage.from("materials").remove([spath]); throw new Error(r.error.message); }
+        toast("Source added."); return refresh();
+      }).catch(function (e) { toast(e.message || "Could not add the source.", true); }).then(done, done);
     } else if (kind === "importkit") { importKit(done);
     } else if (kind === "submithw") { submitHomework(id, d, done);
     } else return false;
