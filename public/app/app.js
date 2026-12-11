@@ -2423,12 +2423,24 @@
     var geHtml = "";
     if (geAll.length) {
       var gKinds = ["coursebook", "teachers_book", "workbook", "answer_key"].filter(function (k) { return sf === "all" || sf === k; });
+      var gKeys = ["srcg:general"], PL = { coursebook: "Coursebooks", teachers_book: "Teacher's books", workbook: "Workbooks", answer_key: "Answer keys" };
       var gBody = gKinds.map(function (k) {
-        var items = geAll.filter(function (x) { return x.kind === k; }).sort(function (a, b) { return (a.level_code || "").localeCompare(b.level_code || "", undefined, { numeric: true }) || (a.title || "").localeCompare(b.title || "", undefined, { numeric: true }); });
-        if (!items.length) return "";
-        return arrowRow("srcg:" + k, "<b>" + esc(SRC_KINDS[k]) + '</b><span class="lcount">' + items.length + " files</span>", '<div class="cards">' + items.map(srcCard).join("") + "</div>", { cls: "fld" });
+        var ofKind = geAll.filter(function (x) { return x.kind === k; }); if (!ofKind.length) return "";
+        gKeys.push("srcg:" + k);
+        var bands = ["A1", "A2", "B1", "B2"].map(function (bd) {
+          var inBand = ofKind.filter(function (x) { return (x.level_code || "").indexOf(bd + ".") === 0; }); if (!inBand.length) return "";
+          gKeys.push("srcb:" + k + ":" + bd);
+          var lvls2 = {}; inBand.forEach(function (x) { (lvls2[x.level_code] = lvls2[x.level_code] || []).push(x); });
+          var lvHtml = Object.keys(lvls2).sort(function (a, b) { return a.localeCompare(b, undefined, { numeric: true }); }).map(function (lc) {
+            gKeys.push("srcl:" + k + ":" + lc);
+            var its = lvls2[lc].sort(function (a, b) { return (a.title || "").localeCompare(b.title || "", undefined, { numeric: true }); });
+            return arrowRow("srcl:" + k + ":" + lc, '<span class="lc">' + esc(lc) + "</span><b>" + esc(lc) + " " + esc(PL[k].toLowerCase()) + '</b><span class="lcount">' + its.length + (its.length === 1 ? " file" : " files") + "</span>", '<div class="cards">' + its.map(srcCard).join("") + "</div>", { cls: "sess" });
+          }).join("");
+          return arrowRow("srcb:" + k + ":" + bd, '<span class="lc">' + bd + "</span><b>" + bd + " " + esc(PL[k].toLowerCase()) + '</b><span class="lcount">' + inBand.length + " files</span>", '<div class="arows">' + lvHtml + "</div>", { cls: "fld" });
+        }).join("");
+        return arrowRow("srcg:" + k, "<b>" + esc(PL[k]) + '</b><span class="lcount">' + ofKind.length + " files</span>", '<div class="arows">' + bands + "</div>", { cls: "fld" });
       }).join("");
-      if (gBody) geHtml = '<div class="arows">' + arrowRow("srcg:general", '<span class="lc">GE</span><b>General English books</b><span class="lcount">' + geAll.length + " files</span>", '<div class="arows">' + gBody + "</div>", { cls: "fld" }) + "</div>";
+      if (gBody) geHtml = '<div class="arows">' + arrowRow("srcg:general", '<span class="lc">GE</span><b>General English books</b><span class="lcount">' + geAll.length + " files</span>", '<div class="acts"><button type="button" class="btn sm sec" data-act="foldall" data-v="' + esc(gKeys.join("|")) + '" data-open="1">Open all</button><button type="button" class="btn sm sec" data-act="foldall" data-v="' + esc(gKeys.join("|")) + '" data-open="0">Close all</button></div><div class="arows">' + gBody + "</div>", { cls: "fld" }) + "</div>";
     }
     function lvRow(lv) {
       var ls = S.cur_lessons.filter(function (l) { return l.level_id === lv.id; }).sort(function (a, b) { return a.number - b.number; });
@@ -2441,7 +2453,7 @@
     }
     var genL = S.cur_levels.filter(function (lv) { return lv.program === "general"; }), othL = S.cur_levels.filter(function (lv) { return lv.program !== "general"; });
     var genN = 0, genT = 0; genL.forEach(function (lv) { S.cur_lessons.forEach(function (l) { if (l.level_id === lv.id) { genT++; if (l.status === "ready") genN++; } }); });
-    var lvls = (genL.length ? arrowRow("cur:general", '<span class="lc">GE</span><b>General English</b><span class="lcount">' + genL.length + " levels · " + genN + " / " + genT + " lessons ready</span>", '<div class="arows">' + genL.map(lvRow).join("") + "</div>", { cls: "fld" }) : "") + othL.map(lvRow).join("");
+    var lvls = (genL.length ? arrowRow("cur:general", '<span class="lc">GE</span><b>General English</b><span class="lcount">' + genL.length + " levels · " + genN + " / " + genT + " lessons ready</span>", '<div class="acts"><button type="button" class="btn sm sec" data-act="foldall" data-v="' + esc(genL.map(function (lv) { return "cur:" + lv.code; }).join("|")) + '" data-open="1">Open all levels</button><button type="button" class="btn sm sec" data-act="foldall" data-v="' + esc(genL.map(function (lv) { return "cur:" + lv.code; }).join("|")) + '" data-open="0">Close all levels</button></div><div class="arows">' + genL.map(lvRow).join("") + "</div>", { cls: "fld" }) : "") + othL.map(lvRow).join("");
     return '<div class="panel"><div class="sec"><h3>The curriculum: General English (the division and its lessons)</h3><p class="hint">Everything in the plan, level by level. Click a lesson to open its kit.</p><div class="arows">' + (lvls || '<p class="hint">No levels yet.</p>') + '</div></div><div class="sec"><h3>Books and sources</h3><div class="f"><label for="srcflt">Show</label><select id="srcflt"><option value="all">All types</option>' + opt(Object.keys(SRC_KINDS), sf, SRC_KINDS) + '</select></div>' + geHtml + '<div class="cards">' + (rows || (geHtml ? "" : '<p class="hint">No sources of this type yet.</p>')) + "</div></div>" +
       '<div class="sec"><h3>Add many books at once (General English)</h3><form data-form="bulksrc" class="addbox"><div class="f wide"><label for="bk1">Choose all the PDFs</label><input id="bk1" name="files" type="file" accept=".pdf,application/pdf" multiple><span class="hint">Name each file like "A2.L4 Navigate A2 Workbook units 1-4.pdf". The level comes from the start of the name, and the type from the words Coursebook, Teachers, Workbook or answer key. Each file is filed under General English by type, not in any lesson kit. Files already added are skipped.</span></div><div class="acts"><button class="btn" type="submit">Upload and file them</button></div></form></div>' +
       '<div class="sec"><h3>Add a source</h3><form data-form="addsrc" class="addbox"><div class="fields"><div class="f wide"><label for="sr1">Title</label><input id="sr1" name="title" required></div>' +
@@ -2708,6 +2720,7 @@
     if (a === "stab") { UI.stab = v; render(); window.scrollTo(0, 0); return; }
     if (a === "tosession") { UI.fold = UI.fold || {}; UI.fold["lv:" + id] = true; UI.fold["ss:" + v] = true; UI.stab = "files"; render(); setTimeout(function () { var el = document.getElementById("ss-" + v); if (el) el.scrollIntoView({ block: "start" }); }, 60); return; }
     if (a === "startsess") return openStartSession(id);
+    if (a === "foldall") { UI.fold = UI.fold || {}; var want = b.getAttribute("data-open") === "1"; String(v).split("|").forEach(function (k) { if (k !== "srcg:general") UI.fold[k] = want; }); UI.fold["srcg:general"] = true; var fy2 = window.scrollY; render(); window.scrollTo(0, fy2); return; }
     if (a === "fold") { UI.fold = UI.fold || {}; UI.fold[v] = b.getAttribute("aria-expanded") !== "true"; var fy = window.scrollY; render(); window.scrollTo(0, fy); return; }
     if (a === "fetchrate") return updateRateNow(b);
     if (a === "copymsg") { var mt = $("#msgtext"); return copyText(mt ? mt.value : ""); }

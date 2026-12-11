@@ -382,3 +382,12 @@ input[type="file"]::file-selector-button{background:var(--soft);color:var(--ink)
 @media print{.side,.scrim,.toolbar,.menubtn{display:none!important}.app{display:block}.pane{padding:0;max-width:none}}
 button.penbtn{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;padding:0;border-radius:999px;border:1.5px solid var(--line-strong);background:transparent !important;color:var(--ink) !important;cursor:pointer;vertical-align:middle}
 button.penbtn:hover,button.penbtn[aria-expanded="true"]{border-color:var(--ink-soft)}
+/* collapsibles: clear hover, focus and state; every one opens and closes with a click */
+.arow-h:hover,.fold-h:hover{background:var(--soft)}
+.arow-h:focus-visible,.fold-h:focus-visible,.lr-t:focus-visible,details>summary:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.arow-h[aria-expanded="true"] i{color:var(--ink)}
+details>summary{cursor:pointer;list-style:none;display:flex;align-items:center;gap:8px;min-height:36px;padding:4px 0}
+details>summary::-webkit-details-marker{display:none}
+details>summary::before{content:"\25B8";color:var(--ink-soft);width:14px;flex:none}
+details[open]>summary::before{content:"\25BE";color:var(--ink)}
+details>summary:hover{color:var(--ink)}
