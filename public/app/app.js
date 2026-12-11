@@ -2427,7 +2427,8 @@
     return '<div class="panel"><div class="sec"><h3>The curriculum: General English A1 (the division and its lessons)</h3><p class="hint">Everything in the plan, level by level. Click a lesson to open its kit.</p><div class="cards">' + (lvls || '<p class="hint">No levels yet.</p>') + '</div></div><div class="sec"><h3>Books and sources</h3><div class="cards">' + (rows || '<p class="hint">No sources yet.</p>') + "</div></div>" +
       '<div class="sec"><h3>Add a source</h3><form data-form="addsrc" class="addbox"><div class="fields"><div class="f wide"><label for="sr1">Title</label><input id="sr1" name="title" required></div>' +
       '<div class="f"><label for="sr2">Type</label><select id="sr2" name="kind">' + opt(Object.keys(SRC_KINDS), "other", SRC_KINDS) + "</select></div>" +
-      '<div class="f"><label for="sr3">Publisher or owner</label><input id="sr3" name="publisher"></div><div class="f wide"><label for="sr4">Link</label><input id="sr4" name="url" type="url"></div>' +
+      '<div class="f"><label for="sr3">Publisher or owner</label><input id="sr3" name="publisher"></div><div class="f wide"><label for="sr4">Link (optional)</label><input id="sr4" name="url" type="url"></div>' +
+      '<div class="f wide"><label for="sr9">Or upload a file from your device (optional)</label><input id="sr9" name="file" type="file" accept="' + FILE_ACCEPT + '"><span class="hint">PDF, Word, PowerPoint, Excel, images or audio. Up to 50 MB.</span></div>' +
       '<div class="f wide"><label for="sr5">What it is used for</label><input id="sr5" name="used_for"></div>' +
       '<div class="f"><label for="sr6">Checked?</label><select id="sr6" name="checked">' + opt(Object.keys(SRC_CHECKED), "from_memory", SRC_CHECKED) + "</select></div>" +
       '<div class="f"><label for="sr7">Licence</label><input id="sr7" name="licence"></div><div class="f wide"><label for="sr8">Notes</label><textarea id="sr8" name="notes"></textarea></div></div>' +
