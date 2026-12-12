@@ -436,3 +436,8 @@ details.lvd:not([open]){padding-top:8px;padding-bottom:8px}
 .tools input[type=search]{flex:1 1 100%;max-width:none}
 .tools select{flex:1 1 140px;max-width:none;min-width:0}
 }
+@media (max-width:620px){
+.pfacts{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.pfacts>div{padding:10px 12px}
+.pfacts b{font-size:16px}
+}
