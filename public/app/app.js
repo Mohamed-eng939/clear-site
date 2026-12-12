@@ -317,7 +317,7 @@
       if (!session) return renderAuth();
       return enter();
     }).catch(function (e) { renderAuth(e.message); });
-    window.addEventListener("hashchange", function () { if (me) render(); });
+    window.addEventListener("hashchange", function () { if (me) { render(); window.scrollTo(0, 0); } });
     root.addEventListener("click", onClick);
     root.addEventListener("toggle", function (e) {
       var d = e.target; if (!d || !d.matches || !d.matches("details.lvd")) return;
