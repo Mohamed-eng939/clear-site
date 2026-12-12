@@ -495,7 +495,7 @@
     }).join("");
     return '<div class="app"><aside class="side" id="side" aria-label="Menu"><div class="who">' + logo() + '<span class="label">' + (admin ? "Admin" : me.role === "teacher" ? "Teacher" : "Student") + "</span></div>" +
       '<nav class="nav" aria-label="Sections">' + navHtml + "</nav>" +
-      '<div class="sidefoot"><span class="hint">' + esc(me.email) + '</span><div class="acts"><button type="button" class="iconbtn" data-act="theme" aria-label="Switch to ' + (theme() === "dark" ? "light" : "dark") + ' mode">' + (theme() === "dark" ? "&#9728;" : "&#9790;") + '</button><button type="button" class="btn sec sm" data-act="signout">Sign out</button></div></div></aside>' +
+      '<div class="sidefoot"><span class="hint">' + esc(me.email) + '</span><div class="acts"><button type="button" class="btn sec sm" data-act="theme" aria-label="Switch to ' + (theme() === "dark" ? "light" : "dark") + ' mode">' + (theme() === "dark" ? "Light mode" : "Dark mode") + '</button><button type="button" class="btn sec sm" data-act="signout">Sign out</button></div></div></aside>' +
       '<div class="scrim" data-act="menu"></div><div class="pane"><header class="top pagebar"><button type="button" class="btn sec sm menubtn" data-act="menu" aria-label="Open menu" aria-expanded="false">Menu</button><h1 class="ptitle">' + title + "</h1>" + toolbarHtml(current, r) + "</header>" + inner + "</div></div>";
   }
   function render() {

@@ -17,7 +17,7 @@
   var DRIFT = "url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 12'%3E%3Cpath d='M0 0H60V3Q54 10 46 5Q40 1 33 6Q27 11 20 5Q14 0 8 5Q3 9 0 4Z' fill='%23fff' stroke='%23b9d3ee' stroke-width='1.2'/%3E%3C/svg%3E\")";
   var CSS = [
     "#wsnow{position:fixed;left:0;top:0;width:100%;height:100%;pointer-events:none;z-index:40}",
-    ".wtoggle{position:fixed;left:14px;bottom:14px;z-index:41;width:42px;height:42px;border-radius:50%;border:1.5px solid #8fb4dc;background:#fff;color:#2b6cb0;font:400 22px/1 system-ui,sans-serif;display:grid;place-items:center;cursor:pointer;box-shadow:0 2px 8px rgba(30,60,100,.22);padding:0}",
+    ".wtoggle{position:fixed;right:14px;bottom:14px;z-index:41;min-height:34px;padding:0 14px;border-radius:999px;border:1.5px solid #8fb4dc;background:#fff;color:#2b6cb0;font:600 13px/1 system-ui,sans-serif;display:inline-flex;align-items:center;cursor:pointer;box-shadow:0 2px 8px rgba(30,60,100,.22)}",
     ".wtoggle[aria-pressed=false]{background:#eef3f9;color:#7b8798;border-color:#c5ced9}",
     ".wtoggle:focus-visible{outline:3px solid #2b6cb0;outline-offset:2px}",
     "html.winter .santa{display:inline}",
@@ -97,10 +97,10 @@
     var on = isOn();
     root.classList.toggle("winter", on);
     if (on) { snowOn(); decorate(); watch(); } else { snowOff(); undress(); }
-    if (btn) { btn.setAttribute("aria-pressed", on ? "true" : "false"); btn.setAttribute("aria-label", on ? "Winter theme is on. Press to turn it off." : "Winter theme is off. Press to turn it on."); btn.title = on ? "Turn winter off" : "Turn winter on"; }
+    if (btn) { btn.textContent = on ? "Snow: on" : "Snow: off"; btn.setAttribute("aria-pressed", on ? "true" : "false"); btn.setAttribute("aria-label", on ? "Winter theme is on. Press to turn it off." : "Winter theme is off. Press to turn it on."); btn.title = on ? "Turn winter off" : "Turn winter on"; }
   }
   function init() {
-    btn = doc.createElement("button"); btn.type = "button"; btn.className = "wtoggle"; btn.textContent = "❄";
+    btn = doc.createElement("button"); btn.type = "button"; btn.className = "wtoggle"; btn.textContent = "Snow";
     btn.addEventListener("click", function () { try { localStorage.setItem(KEY, isOn() ? "off" : "on"); } catch (e) { /* storage blocked: still switch for this visit */ window.__wForce = !isOn(); } apply(); });
     doc.body.appendChild(btn); apply();
   }
