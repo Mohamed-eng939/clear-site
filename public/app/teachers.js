@@ -301,15 +301,16 @@
       var n = x[0] === "all" ? T.teachers.length + T.staff.length : x[0] === "academic" ? T.teachers.length : T.staff.filter(function (m) { return m.department === x[0]; }).length;
       return '<button type="button" class="btn sm' + (T.dept === x[0] ? "" : " sec") + '" data-act="tc_dept" data-v="' + x[0] + '">' + E(x[1]) + " (" + n + ")</button>";
     }).join("") + "</div>";
+    if (!T.teachers.length && !T.staff.length) tabs = "";
     if (T.dept === "academic") return '<div class="panel"><div><h2>Staff</h2></div>' + tabs + "</div>" + adminList();
     var list = T.staff.filter(function (m) { return T.dept === "all" || m.department === T.dept; });
     var tcards = T.dept === "all" ? T.teachers.map(function (t) {
       return '<div class="card"><div class="l1"><span class="t">' + E(t.full_name) + '</span><span class="pills">' + pill(DEPTS.academic) + pill("Teacher") + pill(TST[t.status] || t.status, t.status === "active" ? "ok" : "") + "</span></div>" +
         '<span class="hint">' + E(t.email) + (t.rate_per_lesson != null ? " · Hourly teacher: " + E(t.rate_per_lesson) + " " + E(t.currency) + " per lesson" : "") + '</span><div class="acts"><button type="button" class="btn sm" data-act="tc_open_t" data-id="' + t.id + '">Open</button></div></div>';
     }).join("") : "";
-    return '<div class="panel"><div><h2>Staff</h2><p class="hint">Everyone who works for the academy. Teachers are always in the Academic department and are paid by the hour. Everyone else has a contract with a monthly or per-project payment. The Sales, Marketing and Admins departments are ready for when you hire.</p></div>' + tabs +
-      '<div class="cards">' + (tcards + list.map(staffCard).join("") || '<p class="hint">Nobody in this department yet.</p>') + "</div>" +
-      '<div class="sec"><h3>Add an employee</h3><form data-form="tc_st_add" class="addbox">' + staffForm(null) + '<div class="acts"><button class="btn" type="submit">Add employee</button></div></form><p class="hint">To add a teacher, open the Academic department tab.</p></div></div>';
+    return '<div class="panel"><p class="hint">Everyone who works for the academy. Teachers are in the Academic department and are paid by the hour. Everyone else has a monthly or per-project contract.</p>' + tabs +
+      '<div class="cards">' + (tcards + list.map(staffCard).join("") || '<p class="hint">' + (!T.teachers.length && !T.staff.length ? "No staff yet." : "Nobody in this department yet.") + "</p>") + "</div>" +
+      '<details class="sec"><summary><b>Add an employee</b></summary><form data-form="tc_st_add" class="addbox">' + staffForm(null) + '<div class="acts"><button class="btn" type="submit">Add employee</button></div></form><p class="hint">To add a teacher, open the Academic department tab.</p></details></div>';
   }
 
   /* ------------------------------------------------------------ access rules for a source or a kit file */
