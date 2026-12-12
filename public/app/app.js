@@ -219,7 +219,7 @@
 
   /* ------------------------------------------------------------ state */
   var sb = null, session = null, me = null;
-  var S = { students: [], packages: [], payments: [], clientPays: [], lessons: [], reports: [], notes: {}, settings: null, materials: [], academicReady: false, cur_levels: [], cur_lessons: [], cur_files: [], cur_sources: [], afiles: [], assignments: [] };
+  var S = { students: [], packages: [], payments: [], clientPays: [], lessons: [], reports: [], notes: {}, settings: null, materials: [], academicReady: false, academicLoaded: false, cur_levels: [], cur_lessons: [], cur_files: [], cur_sources: [], afiles: [], assignments: [] };
   var UI = { tab: "link", filter: "all", q: "", add: false, receipts: {}, draft: null, sent: "", sched: null };
   var root = null;
 
@@ -495,7 +495,7 @@
       : me.role === "teacher" ? [["me", "My teaching"]] : [["me", "My learning"]];
     var subs = subsFor(current, r, inner), title = "";
     var navHtml = nav.map(function (n) {
-      var on = current === n[0]; if (on) title = n[1];
+      var on = current === n[0]; if (on) { title = n[1]; var sub1 = subs.filter(function (x) { return x.on; })[0], sl = sub1 ? String(sub1.label).replace(/\s*\(\d+\)$/, "") : ""; if (sl && sl !== n[1] && (current === "academic" || current === "placement")) title = n[1] + ": " + sl; }
       return '<button type="button" data-act="go" data-v="' + n[0] + '"' + (on ? ' aria-current="page"' : "") + ">" + n[1] + "</button>" +
         (on && subs.length ? '<div class="subnav" role="group" aria-label="' + esc(n[1]) + ' sections">' + subs.map(function (x) {
           return '<button type="button" data-act="' + x.act + '" data-v="' + esc(x.v) + '"' + (x.on ? ' aria-current="true"' : "") + ">" + esc(x.label) + "</button>";
@@ -1830,6 +1830,7 @@
       admin ? q("cur_levels", "position") : Promise.resolve([]), admin ? q("cur_lessons", "number") : Promise.resolve([]),
       admin ? q("cur_files", "created_at") : Promise.resolve([]), admin ? q("cur_sources", "position") : Promise.resolve([]), q("assignments", "created_at"), admin ? q("level_results", "decided_at") : Promise.resolve([]), q("assignment_files", "created_at")
     ]).then(function (r) {
+      S.academicLoaded = true;
       S.academicReady = !admin || (r[0] !== null && r[1] !== null && r[2] !== null && r[3] !== null);
       S.cur_levels = r[0] || []; S.cur_lessons = r[1] || []; S.cur_files = r[2] || []; S.cur_sources = r[3] || []; if (window.CLEAR_SL) window.CLEAR_SL.sweep(S.cur_files);
       S.level_results = r[5] || []; S.afiles = r[6] || []; S.assignments = (r[4] || []).slice().sort(function (a, b) { return a.created_at < b.created_at ? 1 : -1; });
@@ -1874,6 +1875,7 @@
   function fbDue() { return checkpointItems().filter(function (x) { return x.due; }).length; }
 
   function viewAcademic(tab, id) {
+    if (!S.academicLoaded) return '<p class="hint" style="margin-top:20px">Loading…</p>';
     if (!S.academicReady) {
       return '<div class="empty" style="margin-top:20px"><b>Clear Academic needs one setup step</b>Run the file <code>supabase/migrations/005_clear_academic.sql</code> once in the Supabase SQL editor, then reload this page.</div>';
     }

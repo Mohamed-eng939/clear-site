@@ -355,7 +355,7 @@ input[type="file"]::file-selector-button{background:var(--soft);color:var(--ink)
 .subnav button{border:0;background:transparent;border-radius:6px;padding:7px 10px;min-height:34px;font:600 14px/1.2 var(--display);text-align:left;color:var(--ink-soft);cursor:pointer}
 .subnav button:hover{background:var(--soft);color:var(--ink)}
 .subnav button[aria-current="true"]{color:var(--ink);background:var(--soft);box-shadow:inset 3px 0 0 var(--brand)}
-.sidefoot{margin-top:auto;display:grid;gap:8px;padding:12px 6px 0;border-top:1px solid var(--line)}
+.sidefoot{margin-top:auto;display:grid;gap:8px;padding:12px 6px 16px;border-top:1px solid var(--line);position:sticky;bottom:0;background:var(--surface);margin-bottom:-24px}
 .sidefoot .hint{overflow-wrap:anywhere}
 .sidefoot .acts{display:flex;gap:8px;align-items:center}
 .pane{min-width:0;max-width:1280px;padding:0 24px 56px}
