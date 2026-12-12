@@ -429,3 +429,10 @@ details.lvd:not([open]){padding-top:8px;padding-bottom:8px}
 .sidefoot{padding-top:8px;gap:6px}
 }
 .planrow{display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap;margin-top:6px}.planrow .f{flex:1 1 260px;min-width:0}.planrow .btn{flex:0 0 auto;min-height:44px}
+@media (max-width:620px){
+.sum{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:14px 0}
+.sum div{padding:10px 12px}
+.sum b{font-size:19px}
+.tools input[type=search]{flex:1 1 100%;max-width:none}
+.tools select{flex:1 1 140px;max-width:none;min-width:0}
+}
