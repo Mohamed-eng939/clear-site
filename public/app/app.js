@@ -319,6 +319,9 @@
     }).catch(function (e) { renderAuth(e.message); });
     window.addEventListener("hashchange", function () { if (me) { render(); window.scrollTo(0, 0); } });
     root.addEventListener("click", onClick);
+    ["mousedown", "focusin", "touchstart"].forEach(function (ev) {
+      root.addEventListener(ev, function (e) { var t = e.target; if (t && t.matches && t.matches('select[data-change="lcur"]')) fillCurSelect(t); }, true);
+    });
     root.addEventListener("toggle", function (e) {
       var d = e.target; if (!d || !d.matches || !d.matches("details.lvd")) return;
       var sb2 = root.querySelector("#tb input[type=search]"), sel = root.querySelectorAll("#tb select"), busy = sb2 && sb2.value.trim();
@@ -1840,7 +1843,16 @@
   function lessonNo(l) { return (levelOf(l).position - 1) * 8 + l.number; }
   function curLabel(l) { return levelOf(l).code + " · " + l.number + ". " + l.title; }
   function curFiles(lid) { return S.cur_files.filter(function (f) { return f.lesson_id === lid; }); }
+  /* the plan select is filled in when it is first used: a page with many lessons would otherwise carry the whole plan in every row */
   function curOptions(sel) {
+    var cl = sel ? byId(S.cur_lessons, sel) : null;
+    return '<option value="">No curriculum lesson</option>' + (cl ? '<option value="' + cl.id + '" selected>' + esc(cl.number + ". " + cl.title) + "</option>" : "");
+  }
+  function fillCurSelect(el) {
+    if (!el || el.dataset.full) return;
+    var v = el.value; el.innerHTML = curOptionsFull(v); el.value = v; el.dataset.full = "1";
+  }
+  function curOptionsFull(sel) {
     return '<option value="">No curriculum lesson</option>' + S.cur_levels.map(function (lv) {
       return '<optgroup label="' + esc(lv.code + " " + lv.name) + '">' + S.cur_lessons.filter(function (l) { return l.level_id === lv.id; }).sort(function (a, b) { return a.number - b.number; }).map(function (l) {
         return '<option value="' + l.id + '"' + (l.id === sel ? " selected" : "") + ">" + esc(l.number + ". " + l.title) + "</option>";
