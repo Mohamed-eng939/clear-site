@@ -407,3 +407,8 @@ details.lvd:not([open]){padding-top:8px;padding-bottom:8px}
 .sidefoot .btn.sm{padding:7px 12px;min-height:34px}
 .fields.kit{grid-template-columns:repeat(2,minmax(0,1fr))}
 @media (max-width:620px){.fields.kit{grid-template-columns:minmax(0,1fr)}}
+@media (max-width:620px){
+  .lrow{grid-template-columns:minmax(0,1fr);gap:6px}
+  .lrow .pills,.lrow .acts{justify-content:flex-start}
+  .wtoggle{min-height:28px!important;padding:0 10px!important;font-size:12px!important;opacity:.8}
+}
