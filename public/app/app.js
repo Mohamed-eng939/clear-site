@@ -1467,7 +1467,7 @@
     var setup = cols || !S.settings ? "" :
       '<div class="panel" style="margin-top:20px;max-width:520px"><div><h2>One-time database update</h2><p class="hint">To save the InstaPay number and the time the rate was updated, run this once: open your Supabase project, choose SQL Editor, paste it and press Run. Everything else works without it.</p></div>' +
       '<pre class="sql">' + esc(SETUP_SQL) + '</pre><div class="acts"><button type="button" class="btn sec" data-act="copysql">Copy the SQL</button></div></div>';
-    return '<div class="panel" style="margin-top:20px;max-width:520px"><div><h2>Academy settings</h2><p class="hint">Used when you record payments, price packages and build lessons.</p></div>' +
+    return '<div class="acctgrid">' + '<div class="panel" style="max-width:none"><div><h2>Academy settings</h2><p class="hint">Used when you record payments, price packages and build lessons.</p></div>' +
       '<form data-form="saverate"><div class="fields" style="grid-template-columns:1fr"><div class="f"><label for="sr">USD to EGP rate (EGP for $1)</label>' +
       '<div class="acts" style="flex-wrap:wrap"><input id="sr" name="usd_egp_rate" type="number" step="0.0001" min="1" required style="flex:1 1 140px;width:auto" value="' + esc(cfg.usd_egp_rate) + '"><button type="button" class="btn sec" data-act="fetchrate">Update to today\'s rate</button></div>' +
       '<span class="hint">' + esc(rateInfo) + ' The button fetches the current market rate and asks you to confirm before saving. Compare it with your bank or InstaPay rate if you need to, and type your own number if you prefer. Prices are fixed in dollars; EGP prices and new payments use this rate. Each payment already recorded keeps the rate it was received at.</span></div>' +
@@ -1475,8 +1475,8 @@
       '<div class="f"><label for="sl">Default lesson link (Zoom or Google Meet)</label><input id="sl" name="default_meeting_url" type="url" placeholder="https://" value="' + esc(cfg.default_meeting_url) + '"><span class="hint">New lessons get this link. Students see a Join button.</span></div></div>' +
       '<div class="acts" style="margin-top:10px"><button class="btn" type="submit">Save settings</button><button type="button" class="btn sec" data-act="applylink">Use the link for lessons that have none</button></div></form></div>' +
       setup +
-      '<div class="panel" style="margin-top:20px;max-width:520px"><div><h2>Account</h2><p class="hint">Signed in as ' + esc(me.email) + '. Role: ' + esc(me.role) + '.</p></div>' +
-      '<form data-form="setpw"><div class="f"><label for="np">Set a password</label><input id="np" name="password" type="password" minlength="8" autocomplete="new-password" required><span class="hint">At least 8 characters. Then you can sign in with email and password instead of waiting for an email.</span></div><div class="acts" style="margin-top:10px"><button class="btn" type="submit">Save password</button></div></form></div>';
+      '<div class="panel" style="max-width:none"><div><h2>Account</h2><p class="hint">Signed in as ' + esc(me.email) + '. Role: ' + esc(me.role) + '.</p></div>' +
+      '<form data-form="setpw"><div class="f"><label for="np">Set a password</label><input id="np" name="password" type="password" minlength="8" autocomplete="new-password" required><span class="hint">At least 8 characters. Then you can sign in with email and password instead of waiting for an email.</span></div><div class="acts" style="margin-top:10px"><button class="btn" type="submit">Save password</button></div></form></div></div>';
   }
 
   /* ------------------------------------------------------------ reports: view and editor */
