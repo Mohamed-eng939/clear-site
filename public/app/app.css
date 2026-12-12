@@ -412,3 +412,6 @@ details.lvd:not([open]){padding-top:8px;padding-bottom:8px}
   .lrow .pills,.lrow .acts{justify-content:flex-start}
   .wtoggle{min-height:28px!important;padding:0 10px!important;font-size:12px!important;opacity:.8}
 }
+@media (max-width:620px){
+  .sum>div:has(select){grid-column:1/-1}
+}
