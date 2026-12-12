@@ -1137,7 +1137,7 @@
       '<div class="f"><label for="ml">For which lesson</label><select id="ml" name="lesson_id">' + lopts + "</select></div>" +
       '<div class="f wide"><label for="mn">Note the student will see (optional)</label><textarea id="mn" name="note"></textarea></div></div>' +
       '<div class="acts"><button class="btn" type="submit">Upload file</button></div></form>';
-    return '<div class="sec"><h3>Materials</h3><div class="cards">' + (mine.map(function (m) { return materialRow(m, true); }).join("") || '<p class="hint">No files yet. Upload slides or a handout and the student can open them from their page.</p>') + "</div>" + foldBox("upload", "Upload a file", upForm, !mine.length) + "</div>";
+    return '<div class="sec"><h3>Materials</h3><div class="cards">' + (limitList("mat" + s.id, mine.map(function (m) { return materialRow(m, true); }), 6) || '<p class="hint">No files yet. Upload slides or a handout and the student can open them from their page.</p>') + "</div>" + foldBox("upload", "Upload a file", upForm, !mine.length) + "</div>";
   }
   function uid() { return (window.crypto && crypto.randomUUID) ? crypto.randomUUID().slice(0, 8) : Math.random().toString(36).slice(2, 10); }
   function uploadMaterial(sid, d, done) {
