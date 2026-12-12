@@ -231,8 +231,9 @@
       (T === "prompts" ? "" : '<select data-change="plbf" data-id="section" aria-label="Section">' + optList(T === "items" ? SEC : { reading: "Reading", listening: "Listening" }, f.section, "All sections") + "</select>") +
       (T === "prompts" ? "" : '<select data-change="plbf" data-id="band" aria-label="Band">' + optList(BL, f.band, "All bands").replace(/<option value="custom".*?<\/option>/, "") + "</select>") +
       '<select data-change="plbf" data-id="status" aria-label="Status">' + optList({ draft: "Draft", approved: "Approved", retired: "Retired" }, f.status, "All statuses") + "</select>" +
-      '<button type="button" class="btn sm" data-act="pladd">Add</button><button type="button" class="btn sec sm" data-act="plapprove">Approve drafts shown</button></div>';
-    var rows = list.slice(0, 250).map(function (x) {
+      '<button type="button" class="btn sm" data-act="pladd">Add</button><button type="button" class="btn sec sm" data-act="plapprove">Approve all drafts in this view</button></div>';
+    var lim = P.bankN || 40;
+    var rows = list.slice(0, lim).map(function (x) {
       var pass = T === "items" && x.passage_id ? byId(P.bank.passages, x.passage_id) : null;
       var main = T === "items" ? x.stem : (T === "passages" ? (x.title || "") + " — " + ((x.body || x.transcript || "").slice(0, 80)) : x.text);
       var meta = T === "items" ? (BL[x.band] + " · " + (SEC[x.section] || x.section) + (pass ? " · " + pass.code : "") + " · shown " + x.times_served + "×" + (x.times_served ? " · " + Math.round(x.times_correct / Math.max(1, x.times_served) * 100) + "% correct" : "")) :
@@ -240,7 +241,7 @@
       return '<div class="lrow" style="grid-template-columns:110px minmax(0,1fr) 130px auto"><span class="tm" style="font-size:13px">' + E(x.code) + "</span><span>" + E(main) + '<br><span class="sub">' + E(meta) + '</span></span><select data-change="plbstatus" data-id="' + x.id + '" aria-label="Status of ' + E(x.code) + '">' + optList({ draft: "Draft", approved: "Approved", retired: "Retired" }, x.status) + '</select><button type="button" class="btn sec sm" data-act="pledit" data-id="' + x.id + '">Edit</button></div>';
     }).join("");
     return tabsH + '<p class="pills" style="margin-bottom:10px">' + counts + "</p>" + (P.edit ? editor() : "") + tools +
-      (rows ? '<div class="cards">' + rows + "</div>" + (list.length > 250 ? '<p class="hint">Showing the first 250 of ' + list.length + ". Narrow the filter.</p>" : "") : '<div class="empty"><b>Nothing matches</b>Change the filters, or add one.</div>');
+      (rows ? '<div class="cards">' + rows + "</div>" + (list.length > lim ? '<p class="hint">Showing ' + lim + " of " + list.length + '. Search or filter to narrow, or show more.</p><div class="acts"><button type="button" class="btn sec sm" data-act="plmore">Show 40 more</button></div>' : "") : '<div class="empty"><b>Nothing matches</b>Change the filters, or add one.</div>');
   }
   function editor() {
     var e = P.edit, T = P.bankTab, x = e.id ? byId(P.bank[T], e.id) : null;
@@ -297,7 +298,7 @@
     if (a === "plgo") { location.hash = "#/placement" + (v ? "/" + v : ""); return true; }
     if (a === "plopen") { if (id) location.hash = "#/placement/lead/" + id; return true; }
     if (a === "plreport") { location.hash = "#/placement/report/" + id; return true; }
-    if (a === "plbtab") { P.bankTab = v; P.edit = null; P.bf = { section: "all", band: "all", status: "all", q: "" }; api.render(); return true; }
+    if (a === "plbtab") { P.bankTab = v; P.edit = null; P.bf = { section: "all", band: "all", status: "all", q: "" }; P.bankN = 40; api.render(); return true; }
     if (a === "pladd") { P.edit = { id: null }; api.render(); window.scrollTo(0, 0); return true; }
     if (a === "pledit") { P.edit = { id: id }; api.render(); window.scrollTo(0, 0); return true; }
     if (a === "plcancel") { P.edit = null; api.render(); return true; }
@@ -312,6 +313,7 @@
     if (a === "plsent") { api.act(sb.from("placement_leads").update({ status: "report_sent", updated_at: new Date().toISOString() }).eq("id", id), "Marked as sent.").then(function () { var l = byId(P.leads, id); if (l) l.status = "report_sent"; api.render(); }); return true; }
     if (a === "plstudent") { makeStudent(id); return true; }
     if (a === "plapprove") { approveShown(); return true; }
+    if (a === "plmore") { P.bankN = (P.bankN || 40) + 40; api.render(); return true; }
     return false;
   }
   function makeStudent(leadId) {
@@ -348,7 +350,7 @@
     if (!ch || ch.indexOf("pl") !== 0) return false;
     var api = A(), sb = api.sb, id = t.getAttribute("data-id");
     if (ch === "plfilter") { P.filter = t.value; api.render(); return true; }
-    if (ch === "plbf") { P.bf[id] = t.value; api.render(); return true; }
+    if (ch === "plbf") { P.bf[id] = t.value; P.bankN = 40; api.render(); return true; }
     if (ch === "plstatus") { api.act(sb.from("placement_leads").update({ status: t.value, updated_at: new Date().toISOString() }).eq("id", id), "Status updated.").then(function () { var l = byId(P.leads, id); if (l) l.status = t.value; api.render(); }); return true; }
     if (ch === "plbstatus") {
       var T = P.bankTab, x = byId(P.bank[T], id), tb = { items: "placement_items", passages: "placement_passages", prompts: "placement_prompts" }[T];
@@ -370,7 +372,7 @@
   }
   function input(e) {
     if (e.target.id === "plq") { P.q = e.target.value; var rect = e.target.selectionStart; A().render(); var n = document.getElementById("plq"); if (n) { n.focus(); n.setSelectionRange(rect, rect); } return true; }
-    if (e.target.id === "plbq") { P.bf.q = e.target.value; var r2 = e.target.selectionStart; A().render(); var n2 = document.getElementById("plbq"); if (n2) { n2.focus(); n2.setSelectionRange(r2, r2); } return true; }
+    if (e.target.id === "plbq") { P.bf.q = e.target.value; P.bankN = 40; var r2 = e.target.selectionStart; A().render(); var n2 = document.getElementById("plbq"); if (n2) { n2.focus(); n2.setSelectionRange(r2, r2); } return true; }
     return false;
   }
   function submit(kind, id, d, done, form) {
