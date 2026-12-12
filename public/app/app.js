@@ -319,6 +319,12 @@
     }).catch(function (e) { renderAuth(e.message); });
     window.addEventListener("hashchange", function () { if (me) render(); });
     root.addEventListener("click", onClick);
+    root.addEventListener("toggle", function (e) {
+      var d = e.target; if (!d || !d.matches || !d.matches("details.lvd")) return;
+      var sb2 = root.querySelector("#tb input[type=search]"), sel = root.querySelectorAll("#tb select"), busy = sb2 && sb2.value.trim();
+      Array.prototype.forEach.call(sel, function (x) { if (x.value) busy = true; });
+      if (busy) return; UI.fold = UI.fold || {}; UI.fold[d.getAttribute("data-fk")] = d.open;
+    }, true);
     root.addEventListener("submit", onSubmit);
     root.addEventListener("input", onInput);
     root.addEventListener("change", onChange);
@@ -476,7 +482,9 @@
     });
     if (key === "ac:plan") Array.prototype.forEach.call(root.querySelectorAll(".pane .panel"), function (pn) {
       var cs = pn.querySelectorAll(".cards > .card"); if (!cs.length) return;
-      pn.classList.toggle("tbhide", active && !pn.querySelector(".cards > .card:not(.tbhide)"));
+      var vis = !!pn.querySelector(".cards > .card:not(.tbhide)");
+      pn.classList.toggle("tbhide", active && !vis);
+      if (pn.tagName === "DETAILS") pn.open = active ? vis : foldOpen(pn.getAttribute("data-fk"), pn.open);
     });
     var cnt = tb.querySelector(".tbcount"); if (cnt) cnt.textContent = active ? shown + " of " + rows.length + " shown" : "";
   }
@@ -1891,16 +1899,20 @@
       '<div><span class="label">Levels</span><b>' + lvls.filter(function (x) { return x.cefr !== "Special"; }).length + '</b></div><div><span class="label">Lessons ready</span><b>' + ready + " / " + total + "</b></div></div>";
     if (!lvls.length) return head + '<div class="empty" style="margin-top:6px"><b>No ' + esc(PRICES[prog].name) + ' lessons yet</b>Choose another program above. Lessons for this one will appear here once they are added to the curriculum.</div>';
     return head +
+      '<div class="acts"><button type="button" class="btn sm sec" data-act="foldall" data-v="' + esc(lvls.map(function (lv) { return "plv:" + lv.code; }).join("|")) + '" data-open="1">Open all levels</button><button type="button" class="btn sm sec" data-act="foldall" data-v="' + esc(lvls.map(function (lv) { return "plv:" + lv.code; }).join("|")) + '" data-open="0">Close all levels</button></div>' +
       lvls.map(function (lv) {
         var ls = S.cur_lessons.filter(function (l) { return l.level_id === lv.id; }).sort(function (a, b) { return a.number - b.number; });
-        return '<div class="panel"><div><h2>' + esc(lv.code) + " " + esc(lv.name) + '</h2><p class="hint">' + esc(lv.summary || "") + '</p></div><div class="cards">' + ls.map(function (l) {
+        var nrd = ls.filter(function (l) { return l.status === "ready"; }).length;
+        var firstOpen = lvls.filter(function (x) { return S.cur_lessons.some(function (l) { return l.level_id === x.id && l.status !== "ready"; }); })[0];
+        var dOpen = foldOpen("plv:" + lv.code, firstOpen ? firstOpen.id === lv.id : lvls[0].id === lv.id);
+        return '<details class="panel lvd" data-fk="plv:' + esc(lv.code) + '"' + (dOpen ? " open" : "") + '><summary><span class="lc">' + esc(lv.code) + '</span><b>' + esc(lv.name) + '</b><span class="lcount">' + nrd + " / " + ls.length + ' ready</span></summary><p class="hint">' + esc(lv.summary || "") + '</p><div class="cards">' + ls.map(function (l) {
           var n = curFiles(l.id).length;
           return '<div class="card" data-st="' + esc(l.status) + '"><div class="l1"><span class="t">' + lessonNo(l) + ". " + esc(l.title) + '</span><span class="pills"><span class="pill ' + (l.status === "ready" ? "ok" : l.status === "drafting" ? "warn" : "") + '">' + esc(CSTATUS[l.status]) + '</span><span class="pill">' + n + (n === 1 ? " file" : " files") + "</span></span></div>" +
             '<span class="hint">' + esc(l.objective || "") + (l.navigate_ref ? " · Navigate " + esc(l.navigate_ref) : "") + "</span>" +
-            (!l.plan ? '<span class="hint" style="color:var(--warn,#e0a526)">The staged plan is not written yet.</span>' : "") +
+            (!l.plan ? '<span class="hint">No staged plan yet.</span>' : "") +
             '<div class="acts"><button type="button" class="btn sec sm" data-act="aclesson" data-id="' + l.id + '">Open lesson kit</button>' +
             '<label class="hint" for="cs' + l.id + '" style="margin-left:auto">Status</label><select id="cs' + l.id + '" data-change="curstatus" data-id="' + l.id + '" aria-label="Lesson status" style="width:auto">' + opt(Object.keys(CSTATUS), l.status, CSTATUS) + "</select></div></div>";
-        }).join("") + "</div></div>";
+        }).join("") + "</div></details>";
       }).join("");
   }
 
@@ -2274,7 +2286,7 @@
       return '<div class="sec"><h3>' + esc(s.full_name) + "</h3><div class=\"cards\">" + mine.map(function (x) {
         var state = x.rep ? (x.rep.published ? '<span class="pill ok">Published</span>' : '<span class="pill warn">Draft</span>') : x.due ? '<span class="pill warn">Due now</span>' : '<span class="pill">Not yet (' + x.used + " of " + x.need + " lessons)</span>";
         var btn = x.rep ? '<button type="button" class="btn sec sm" data-act="editreport" data-id="' + x.rep.id + '">Open</button>' : x.due ? '<button type="button" class="btn sm" data-act="newcp" data-id="' + x.s.id + '" data-v="' + x.cp + '">Write it</button>' : "";
-        return '<div class="card"><div class="l1"><span class="t">' + esc(CHECKPOINTS[x.cp]) + '</span><span class="pills">' + state + "</span></div>" + (btn ? '<div class="acts">' + btn + "</div>" : "") + "</div>";
+        return '<div class="card"><div class="l1"><span class="t">' + esc(CHECKPOINTS[x.cp]) + '</span><span class="pills">' + state + (btn || "") + "</span></div></div>";
       }).join("") + "</div></div>";
     }).join("") + "</div>";
   }
@@ -2502,8 +2514,8 @@
     var sf = UI.srcf || "all";
     function srcCard(x) {
       return '<div class="card"><div class="l1"><span class="t">' + (x.url ? '<a href="' + esc(x.url) + '" target="_blank" rel="noopener">' + esc(x.title) + "</a>" : esc(x.title)) + '</span><span class="pills"><span class="pill">' + esc(SRC_KINDS[x.kind] || x.kind) + '</span><button type="button" class="penbtn" data-act="fold" data-v="es' + x.id + '" aria-expanded="' + foldOpen("es" + x.id, false) + '" aria-label="Edit notes and status" title="Edit notes and status"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg></button>' + (window.CLEAR_TC ? window.CLEAR_TC.accessBtn("source", x.id) : "") + '<span class="pill ' + (x.checked === "from_memory" ? "warn" : "ok") + '">' + esc(SRC_CHECKED[x.checked]) + (x.checked_on ? " " + esc(x.checked_on) : "") + "</span></span></div>" +
-        '<span class="hint">' + esc(x.publisher || "") + (x.used_for ? " · " + esc(x.used_for) : "") + "</span>" + (x.licence ? '<span class="hint">Licence: ' + esc(x.licence) + "</span>" : "") + (x.notes ? "<p>" + esc(x.notes) + "</p>" : "") + '' + (foldOpen("es" + x.id, false) ? '<form data-form="editsrc" data-id="' + x.id + '"><div class="f"><label for="sn' + x.id + '">Status</label><select id="sn' + x.id + '" name="checked">' + opt(Object.keys(SRC_CHECKED), x.checked, SRC_CHECKED) + '</select></div><div class="f wide"><label for="sm' + x.id + '">Notes (leave empty to remove them)</label><textarea id="sm' + x.id + '" name="notes">' + esc(x.notes || "") + '</textarea></div><div class="acts" style="margin-top:8px"><button class="btn sm" type="submit">Save</button></div></form>' : "") + '' + (window.CLEAR_TC ? window.CLEAR_TC.accessBody("source", x.id) : "") +
-        '<div class="acts">' + (x.file_path ? '<button type="button" class="btn sm" data-act="opensrc" data-id="' + x.id + '">Open file</button>' : "") + '<button type="button" class="btn danger sm" data-act="delsrc" data-id="' + x.id + '">Delete</button></div></div>';
+        '<span class="hint">' + esc(x.publisher || "") + (x.used_for ? " · " + esc(x.used_for) : "") + "</span>" + (x.licence ? '<span class="hint">Licence: ' + esc(x.licence) + "</span>" : "") + (x.notes ? "<p>" + esc(x.notes) + "</p>" : "") + '' + (foldOpen("es" + x.id, false) ? '<form data-form="editsrc" data-id="' + x.id + '"><div class="f"><label for="sn' + x.id + '">Status</label><select id="sn' + x.id + '" name="checked">' + opt(Object.keys(SRC_CHECKED), x.checked, SRC_CHECKED) + '</select></div><div class="f wide"><label for="sm' + x.id + '">Notes (leave empty to remove them)</label><textarea id="sm' + x.id + '" name="notes">' + esc(x.notes || "") + '</textarea></div><div class="acts" style="margin-top:8px"><button class="btn sm" type="submit">Save</button><button type="button" class="btn sm sec" data-act="delsrc" data-id="' + x.id + '" style="margin-left:auto">Delete this source</button></div></form>' : "") + '' + (window.CLEAR_TC ? window.CLEAR_TC.accessBody("source", x.id) : "") +
+        (x.file_path ? '<div class="acts"><button type="button" class="btn sm sec" data-act="opensrc" data-id="' + x.id + '">Open file</button></div>' : "") + '</div>';
     }
     var geAll = S.cur_sources.filter(function (x) { return x.program === "general"; }), others = S.cur_sources.filter(function (x) { return x.program !== "general"; });
     var rows = others.filter(function (x) { return sf === "all" || x.kind === sf; }).map(srcCard).join("");

@@ -391,3 +391,10 @@ details>summary::-webkit-details-marker{display:none}
 details>summary::before{content:"\25B8";color:var(--ink-soft);width:14px;flex:none}
 details[open]>summary::before{content:"\25BE";color:var(--ink)}
 details>summary:hover{color:var(--ink)}
+
+/* collapsible level panels (Clear Academic plan) */
+details.lvd{gap:12px}
+details.lvd>summary{min-height:40px;padding:2px 0;font:700 18px/1.25 var(--display);color:var(--ink)}
+details.lvd>summary::before{font-size:16px}
+details.lvd>summary .lcount{margin-left:auto;font:600 13px/1 var(--display);color:var(--ink-soft)}
+details.lvd:not([open])>*:not(summary){display:none}
