@@ -400,3 +400,8 @@ details.lvd>summary .lcount{margin-left:auto;font:600 13px/1 var(--display);colo
 details.lvd:not([open])>*:not(summary){display:none}
 .tools select{width:auto;min-width:180px;max-width:260px;flex:0 0 auto}
 .tools input[type=search]{max-width:420px}
+.pills{align-items:center}
+.card .l1{align-items:center}
+details.lvd:not([open]){padding-top:8px;padding-bottom:8px}
+#srcflt{width:auto;min-width:220px;max-width:320px}
+.sidefoot .btn.sm{padding:7px 12px;min-height:34px}
