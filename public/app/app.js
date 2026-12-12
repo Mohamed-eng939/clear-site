@@ -220,7 +220,7 @@
   /* ------------------------------------------------------------ state */
   var sb = null, session = null, me = null;
   var S = { students: [], packages: [], payments: [], clientPays: [], lessons: [], reports: [], notes: {}, settings: null, materials: [], academicReady: false, academicLoaded: false, cur_levels: [], cur_lessons: [], cur_files: [], cur_sources: [], afiles: [], assignments: [] };
-  var UI = { tab: "link", filter: "all", q: "", add: false, receipts: {}, draft: null, sent: "", sched: null };
+  var UI = { tab: "link", filter: "all", prog: "all", q: "", add: false, receipts: {}, draft: null, sent: "", sched: null };
   var root = null;
 
   /* ------------------------------------------------------------ business rules */
@@ -438,6 +438,7 @@
     if (key === "students") {
       return '<div class="toolbar noprint" id="tb" data-key="students"><input type="search" id="q" placeholder="Search name, email or phone" aria-label="Search students" value="' + esc(UI.q) + '">' +
         '<select id="flt" aria-label="Filter by status"><option value="all">All statuses</option>' + opt(Object.keys(STATUS), UI.filter, STATUS) + "</select>" +
+        (function () { var ps = {}; S.students.forEach(function (s) { ps[s.program || ""] = 1; }); var ks = Object.keys(ps); if (ks.length < 2) return ""; return '<select id="flp" aria-label="Filter by program"><option value="all">All programs</option>' + ks.filter(Boolean).map(function (k) { return '<option value="' + esc(k) + '"' + (UI.prog === k ? " selected" : "") + ">" + esc((PRICES[k] || {}).name || k) + "</option>"; }).join("") + (ps[""] ? '<option value="none"' + (UI.prog === "none" ? " selected" : "") + ">No program yet</option>" : "") + "</select>"; })() +
         '<button type="button" class="btn sm" data-act="addtoggle">' + (UI.add ? "Close" : "Add student") + "</button></div>";
     }
     var st = tbState(key);
@@ -589,6 +590,7 @@
     var q = UI.q.trim().toLowerCase();
     var list = S.students.filter(function (s) {
       if (UI.filter !== "all" && s.status !== UI.filter) return false;
+      if (UI.prog !== "all" && (UI.prog === "none" ? !!s.program : s.program !== UI.prog)) return false;
       return !q || (s.full_name + " " + (s.email || "") + " " + (s.phone || "")).toLowerCase().indexOf(q) >= 0;
     });
     if (!list.length) return '<div class="empty"><b>No students here yet</b>Add your first student, or change the filter.</div>';
@@ -2781,6 +2783,7 @@
     if (t.id === "hwprog") { hwState().prog = t.value; hwState().lvl = "all"; render(); return; }
     if (t.id === "hwlvl") { hwState().lvl = t.value; render(); return; }
     if (t.id === "flt") { UI.filter = t.value; $("#list").innerHTML = studentRows(); return; }
+    if (t.id === "flp") { UI.prog = t.value; $("#list").innerHTML = studentRows(); return; }
     if (ch === "country") {
       var f0 = t.form, c0 = countryByName(t.value);
       if (c0 && f0.dial && !f0.phone_local.value.trim()) f0.dial.value = c0[1];
