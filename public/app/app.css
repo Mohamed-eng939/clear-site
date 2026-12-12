@@ -415,3 +415,4 @@ details.lvd:not([open]){padding-top:8px;padding-bottom:8px}
 @media (max-width:620px){
   .sum>div:has(select){grid-column:1/-1}
 }
+@media (max-width:620px){.fields.hwf{grid-template-columns:repeat(2,minmax(0,1fr))}.fields.hwf>.f:first-child{grid-column:1/-1}}
