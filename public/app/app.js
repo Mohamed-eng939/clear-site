@@ -1935,11 +1935,11 @@
     };
     return '<div class="panel"><div class="acts noprint"><button type="button" class="btn sec sm back" data-act="actab" data-v="plan">Back to plan</button></div>' +
       '<div><span class="label">' + esc(lv.code + " " + lv.name) + " · lesson " + lessonNo(l) + '</span><h2>' + esc(l.title) + "</h2></div>" +
-      '<form data-form="savecur" data-id="' + l.id + '" class="sec"><h3>Lesson plan</h3><div class="fields">' +
+      '<form data-form="savecur" data-id="' + l.id + '" class="sec"><h3>Lesson plan</h3><div class="fields kit">' +
       '<div class="f wide"><label for="c_title">Title</label><input id="c_title" name="title" value="' + esc(l.title) + '" required></div>' +
       '<div class="f"><label for="c_status">Status</label><select id="c_status" name="status">' + opt(Object.keys(CSTATUS), l.status, CSTATUS) + "</select></div>" +
       '<div class="f"><label for="c_nav">Navigate reference (for you)</label><input id="c_nav" name="navigate_ref" value="' + esc(l.navigate_ref) + '"></div>' +
-      fld("objective", "Objective: by the end the learner can ...", l.objective, 70) + fld("grammar", "Grammar", l.grammar, 60, false) + fld("vocabulary", "Vocabulary", l.vocabulary, 60, false) +
+      fld("objective", "Objective: by the end the learner can ...", l.objective, 70) + fld("grammar", "Grammar", l.grammar, 110, false) + fld("vocabulary", "Vocabulary", l.vocabulary, 110, false) +
       fld("plan", "Staged plan (60 minutes)", l.plan, 170) +
       '<div class="acts wide" style="grid-column:1/-1"><button type="button" class="btn sec sm" data-act="curblueprint">Fill in the standard 60-minute plan</button></div>' +
       fld("homework", "Homework sent to the student", l.homework, 90) + fld("omitted", "Left out or replaced, and why", l.omitted, 70) + fld("culture_note", "Cultural suitability note", l.culture_note, 70) +
