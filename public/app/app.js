@@ -1116,7 +1116,7 @@
   }
   function materialRow(m, admin) {
     var ll = m.lesson_id ? lessonLabel(m.lesson_id) : "";
-    return '<div class="card"><div class="l1"><span class="t">' + esc(m.title) + '</span><span class="pills"><span class="pill">' + esc(MKINDS[m.kind] || m.kind) + "</span></span></div>" +
+    return '<div class="card matc"><div class="l1"><span class="t">' + esc(m.title) + '</span><span class="pills"><span class="pill">' + esc(MKINDS[m.kind] || m.kind) + "</span></span></div>" +
       '<span class="hint">' + esc(m.file_name) + " · " + esc(fmtSize(m.size_bytes)) + (ll ? " · lesson " + esc(ll) : "") + " · added " + esc((m.created_at || "").slice(0, 10)) + "</span>" +
       (m.note ? "<p>" + esc(m.note) + "</p>" : "") +
       '<div class="acts"><button type="button" class="btn sm" data-act="openfile" data-id="' + m.id + '">Open or download</button>' +

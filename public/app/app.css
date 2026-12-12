@@ -417,3 +417,4 @@ details.lvd:not([open]){padding-top:8px;padding-bottom:8px}
 }
 @media (max-width:620px){.fields.hwf{grid-template-columns:repeat(2,minmax(0,1fr))}.fields.hwf>.f:first-child{grid-column:1/-1}}
 .acctgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:20px;margin-top:20px;align-items:start}
+@media (min-width:700px){.card.matc{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:16px;align-items:center}.card.matc>.l1,.card.matc>.hint,.card.matc>p{grid-column:1}.card.matc>.acts{grid-column:2;grid-row:1/span 3;margin:0;flex-wrap:nowrap}}
