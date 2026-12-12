@@ -2155,8 +2155,8 @@
       if (k !== last) { out += '<div class="day">' + esc(fmtDay(l.starts_at)) + "</div>"; last = k; }
       out += '<div class="card" style="margin-bottom:8px"><div class="l1"><span class="t">' + esc(fmtTime(l.starts_at)) + " · " + esc(studentName(l.student_id)) + '</span><span class="pills">' +
         (cl ? '<span class="pill ' + (cl.status === "ready" ? "ok" : "warn") + '">' + esc(CSTATUS[cl.status]) + "</span><span class=\"pill\">" + curFiles(cl.id).length + " files</span>" : '<span class="pill warn">No plan linked</span>') + "</span></div>" +
-        '<div class="fields"><div class="f"><label for="lc' + l.id + '">Lesson in the plan</label><select id="lc' + l.id + '" data-change="lcur" data-id="' + l.id + '">' + curOptions(l.cur_lesson_id) + "</select></div></div>" +
-        (cl ? '<div class="acts"><button type="button" class="btn sec sm" data-act="aclesson" data-id="' + cl.id + '">Open lesson kit</button></div>' : "") + "</div>";
+        '<div class="planrow"><div class="f"><label for="lc' + l.id + '">Lesson in the plan</label><select id="lc' + l.id + '" data-change="lcur" data-id="' + l.id + '">' + curOptions(l.cur_lesson_id) + "</select></div>" +
+        (cl ? '<button type="button" class="btn sec sm" data-act="aclesson" data-id="' + cl.id + '">Open lesson kit</button>' : "") + "</div></div>";
     });
     return out + pastHtml;
   }

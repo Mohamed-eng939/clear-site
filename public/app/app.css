@@ -428,3 +428,4 @@ details.lvd:not([open]){padding-top:8px;padding-bottom:8px}
 .subnav{margin-bottom:4px}
 .sidefoot{padding-top:8px;gap:6px}
 }
+.planrow{display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap;margin-top:6px}.planrow .f{flex:1 1 260px;min-width:0}.planrow .btn{flex:0 0 auto;min-height:44px}
