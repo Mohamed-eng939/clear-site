@@ -2180,6 +2180,13 @@
     if (a.status === "assigned" && b.status === "assigned" && a.due_on !== b.due_on) return (a.due_on || "9") < (b.due_on || "9") ? -1 : 1;
     return a.created_at < b.created_at ? 1 : -1;
   }
+  /* the student's level for grouping: the one set on the profile, else the level of the newest homework that has one */
+  function hwEffLevel(s) {
+    if (s.level_code) return s.level_code;
+    var mine = S.assignments.filter(function (a) { return a.student_id === s.id; }).sort(function (x, y) { return x.created_at < y.created_at ? 1 : -1; });
+    for (var i = 0; i < mine.length; i++) { var lc = hwLevelOf(mine[i]); if (lc) return lc; }
+    return null;
+  }
   function hwCounts(list) { return { review: list.filter(function (a) { return a.status === "submitted"; }).length, waiting: list.filter(function (a) { return a.status === "assigned"; }).length, overdue: list.filter(hwOverdue).length, done: list.filter(function (a) { return a.status === "reviewed"; }).length }; }
   function hwPillsFor(c) { return (c.review ? '<span class="pill warn">' + c.review + " to review</span>" : "") + (c.overdue ? '<span class="pill warn">' + c.overdue + " overdue</span>" : "") + (c.waiting - c.overdue > 0 ? '<span class="pill">' + (c.waiting - c.overdue) + " waiting</span>" : ""); }
   function hwCompact(a, key) {
@@ -2189,7 +2196,7 @@
   /* one student's homework: the current level first; reviewed work of this level folded; each earlier level in its own closed group */
   function hwStudentBody(s, list) {
     list = list.slice().sort(function (x, y) { return x.created_at < y.created_at ? 1 : -1; });
-    var cur = s.level_code || (list.map(hwLevelOf).filter(Boolean)[0]) || null, now = [], earlier = [], prev = {}, order = [];
+    var cur = hwEffLevel(s), now = [], earlier = [], prev = {}, order = [];
     list.forEach(function (a) {
       var lc = hwLevelOf(a);
       if (!lc || lc === cur) { (a.status === "reviewed" ? earlier : now).push(a); }
@@ -2211,7 +2218,7 @@
     var studs = S.students.filter(function (s) { return s.status !== "inactive" && s.status !== "completed" && by[s.id]; });
     var inProg = studs.filter(function (s) { return f.prog === "all" || s.program === f.prog; });
     var shown = inProg.filter(function (s) {
-      if (f.lvl !== "all" && (s.level_code || "none") !== f.lvl) return false;
+      if (f.lvl !== "all" && (hwEffLevel(s) || "none") !== f.lvl) return false;
       if (q && (s.full_name + " " + (s.email || "")).toLowerCase().indexOf(q) < 0) return false;
       var c = hwCounts(by[s.id]);
       return f.st === "all" ? true : f.st === "review" ? c.review > 0 : f.st === "waiting" ? c.waiting > 0 : f.st === "overdue" ? c.overdue > 0 : (c.review + c.waiting) > 0;
@@ -2219,7 +2226,7 @@
     if (!shown.length) return '<div class="empty"><b>No students match</b>' + (f.st === "attention" ? "Nothing is waiting for you with these filters. Choose \"All homework\" to see past work." : "Change the filters above.") + "</div>";
     var progs = {}, keys = [];
     shown.forEach(function (s) {
-      var pk = s.program || "other", lk = s.level_code || "none";
+      var pk = s.program || "other", lk = hwEffLevel(s) || "none";
       var pg = progs[pk] || (progs[pk] = { levels: {}, n: 0, all: [] }); pg.n++; pg.all = pg.all.concat(by[s.id]);
       (pg.levels[lk] = pg.levels[lk] || []).push(s);
     });
@@ -2245,7 +2252,7 @@
     var f = hwState(), all = S.assignments, c = hwCounts(all);
     var students = S.students.filter(function (s) { return s.status !== "inactive" && s.status !== "completed"; });
     var withHw = {}; all.forEach(function (a) { withHw[a.student_id] = 1; });
-    var progs = {}, lvls = {}; S.students.forEach(function (s) { if (!withHw[s.id]) return; if (s.program) progs[s.program] = 1; if (f.prog === "all" || s.program === f.prog) lvls[s.level_code || "none"] = 1; });
+    var progs = {}, lvls = {}; S.students.forEach(function (s) { if (!withHw[s.id]) return; if (s.program) progs[s.program] = 1; if (f.prog === "all" || s.program === f.prog) lvls[hwEffLevel(s) || "none"] = 1; });
     var chip = function (v, n, label) { return '<button type="button" class="btn sm ' + (f.st === v ? "" : "sec") + '" data-act="hwst" data-v="' + v + '">' + label + " (" + n + ")</button>"; };
     var bar = '<div class="acts" style="flex-wrap:wrap;margin-bottom:10px">' + chip("attention", c.review + c.waiting, "Needs attention") + chip("review", c.review, "To review") + chip("waiting", c.waiting, "Waiting for student") + chip("overdue", c.overdue, "Overdue") + chip("all", all.length, "All homework") + "</div>" +
       '<div class="fields"><div class="f"><label for="hwq">Find a student</label><input id="hwq" type="search" value="' + esc(f.q) + '" placeholder="Name or email" autocomplete="off"></div>' +
