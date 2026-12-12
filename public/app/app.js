@@ -718,7 +718,7 @@
     if (!S.academicReady) return "";
     var form = '<form data-form="newhw" class="addbox"><input type="hidden" name="student_id" value="' + s.id + '"><div class="fields"><div class="f"><label for="nh2">Title</label><input id="nh2" name="title" required></div><div class="f"><label for="nh3">Due date</label><input id="nh3" name="due_on" type="date"></div>' +
       '<div class="f wide"><label for="nh4">Instructions</label><textarea id="nh4" name="instructions"></textarea></div></div><div class="acts"><button class="btn" type="submit">Assign</button></div></form>';
-    return '<div class="sec"><h3>Homework</h3><div class="cards">' + (d.hw.map(hwCard).join("") || '<p class="hint">No homework yet.</p>') + "</div>" + foldBox("hw", "Assign homework", form, false) + "</div>";
+    return '<div class="sec"><h3>Homework</h3>' + (d.hw.length ? hwStudentBody(s, d.hw) : '<p class="hint">No homework yet.</p>') + foldBox("hw", "Assign homework", form, false) + "</div>";
   }
   function detailsSection(s) {
     return '<div class="sec"><h3>Details</h3><form data-form="savestudent" data-id="' + s.id + '"><div class="fields">' +
@@ -2167,14 +2167,94 @@
       (a.instructions ? "<p>" + esc(a.instructions) + "</p>" : "") + sub +
       '<div class="acts"><button type="button" class="btn danger sm" data-act="delhw" data-id="' + a.id + '">Delete</button></div></div>';
   }
+  /* ---- homework board: program > level > student; current homework first, earlier work folded, previous levels apart */
+  var HW_PROG_ORDER = ["general", "ielts_general", "ielts_academic", "business", "conversation", "esp"];
+  function hwState() { UI.hw = UI.hw || { q: "", prog: "all", lvl: "all", st: "attention" }; return UI.hw; }
+  function hwToday() { return new Date().toLocaleDateString("en-CA", { timeZone: EG }); }
+  function hwOverdue(a) { return a.status === "assigned" && a.due_on && String(a.due_on) < hwToday(); }
+  function hwLevelOf(a) { var l = a.cur_lesson_id ? byId(S.cur_lessons, a.cur_lesson_id) : null, lv = l ? byId(S.cur_levels, l.level_id) : null; return lv ? lv.code : null; }
+  function hwLevelName(code) { var lv = S.cur_levels.filter(function (x) { return x.code === code; })[0]; return lv ? code + " " + lv.name : code; }
+  function hwSort(a, b) {
+    var r = function (x) { return x.status === "submitted" ? 0 : hwOverdue(x) ? 1 : x.status === "assigned" ? 2 : 3; };
+    if (r(a) !== r(b)) return r(a) - r(b);
+    if (a.status === "assigned" && b.status === "assigned" && a.due_on !== b.due_on) return (a.due_on || "9") < (b.due_on || "9") ? -1 : 1;
+    return a.created_at < b.created_at ? 1 : -1;
+  }
+  function hwCounts(list) { return { review: list.filter(function (a) { return a.status === "submitted"; }).length, waiting: list.filter(function (a) { return a.status === "assigned"; }).length, overdue: list.filter(hwOverdue).length, done: list.filter(function (a) { return a.status === "reviewed"; }).length }; }
+  function hwPillsFor(c) { return (c.review ? '<span class="pill warn">' + c.review + " to review</span>" : "") + (c.overdue ? '<span class="pill warn">' + c.overdue + " overdue</span>" : "") + (c.waiting - c.overdue > 0 ? '<span class="pill">' + (c.waiting - c.overdue) + " waiting</span>" : ""); }
+  function hwCompact(a, key) {
+    var st = a.status === "reviewed" ? '<span class="pill ok">Reviewed</span>' : a.status === "submitted" ? '<span class="pill warn">To review</span>' : hwOverdue(a) ? '<span class="pill warn">Overdue</span>' : '<span class="pill">Waiting</span>';
+    return arrowRow(key + a.id, '<span class="t">' + esc(a.title) + "</span>" + st + '<span class="lcount">' + esc(String(a.submitted_at || a.created_at || "").slice(0, 10)) + "</span>", hwCard(a), { cls: "sess" });
+  }
+  /* one student's homework: the current level first; reviewed work of this level folded; each earlier level in its own closed group */
+  function hwStudentBody(s, list) {
+    list = list.slice().sort(function (x, y) { return x.created_at < y.created_at ? 1 : -1; });
+    var cur = s.level_code || (list.map(hwLevelOf).filter(Boolean)[0]) || null, now = [], earlier = [], prev = {}, order = [];
+    list.forEach(function (a) {
+      var lc = hwLevelOf(a);
+      if (!lc || lc === cur) { (a.status === "reviewed" ? earlier : now).push(a); }
+      else { if (!prev[lc]) { prev[lc] = []; order.push(lc); } prev[lc].push(a); }
+    });
+    now.sort(hwSort);
+    var html = '<div class="sec" style="margin:0"><h4 style="margin:0 0 8px">Current homework' + (cur ? " · " + esc(hwLevelName(cur)) : "") + '</h4><div class="cards">' + (now.map(hwCard).join("") || '<p class="hint">Nothing open right now.</p>') + "</div></div>";
+    if (earlier.length) html += arrowRow("hwe:" + s.id, "<b>Earlier in this level</b>" + '<span class="lcount">' + earlier.length + (earlier.length === 1 ? " reviewed" : " reviewed") + "</span>", '<div class="arows">' + limitList("hwel" + s.id, earlier.map(function (a) { return hwCompact(a, "hwc:"); }), 5) + "</div>", { cls: "sess" });
+    order.sort(function (x, y) { return x.localeCompare(y, undefined, { numeric: true }); }).forEach(function (lc) {
+      var c = hwCounts(prev[lc]);
+      html += arrowRow("hwp:" + s.id + ":" + lc, "<b>Previous level: " + esc(hwLevelName(lc)) + "</b>" + hwPillsFor(c) + '<span class="lcount">' + prev[lc].length + " homework</span>", '<div class="arows">' + limitList("hwpl" + s.id + lc, prev[lc].sort(hwSort).map(function (a) { return hwCompact(a, "hwc:"); }), 5) + "</div>", { cls: "sess" });
+    });
+    return html;
+  }
+  /* the board itself (rebuilt alone while typing in the search box) */
+  function hwBoard() {
+    var f = hwState(), q = f.q.trim().toLowerCase();
+    var by = {}; S.assignments.forEach(function (a) { (by[a.student_id] = by[a.student_id] || []).push(a); });
+    var studs = S.students.filter(function (s) { return s.status !== "inactive" && s.status !== "completed" && by[s.id]; });
+    var inProg = studs.filter(function (s) { return f.prog === "all" || s.program === f.prog; });
+    var shown = inProg.filter(function (s) {
+      if (f.lvl !== "all" && (s.level_code || "none") !== f.lvl) return false;
+      if (q && (s.full_name + " " + (s.email || "")).toLowerCase().indexOf(q) < 0) return false;
+      var c = hwCounts(by[s.id]);
+      return f.st === "all" ? true : f.st === "review" ? c.review > 0 : f.st === "waiting" ? c.waiting > 0 : f.st === "overdue" ? c.overdue > 0 : (c.review + c.waiting) > 0;
+    });
+    if (!shown.length) return '<div class="empty"><b>No students match</b>' + (f.st === "attention" ? "Nothing is waiting for you with these filters. Choose \"All homework\" to see past work." : "Change the filters above.") + "</div>";
+    var progs = {}, keys = [];
+    shown.forEach(function (s) {
+      var pk = s.program || "other", lk = s.level_code || "none";
+      var pg = progs[pk] || (progs[pk] = { levels: {}, n: 0, all: [] }); pg.n++; pg.all = pg.all.concat(by[s.id]);
+      (pg.levels[lk] = pg.levels[lk] || []).push(s);
+    });
+    var pOrder = Object.keys(progs).sort(function (a, b) { var x = HW_PROG_ORDER.indexOf(a), y = HW_PROG_ORDER.indexOf(b); return (x < 0 ? 99 : x) - (y < 0 ? 99 : y); });
+    var many = shown.length > 12;
+    var html = pOrder.map(function (pk) {
+      var pg = progs[pk], pc = hwCounts(pg.all), pk2 = "hwg:" + pk; keys.push(pk2);
+      var lvKeys = Object.keys(pg.levels).sort(function (a, b) { return a === "none" ? 1 : b === "none" ? -1 : a.localeCompare(b, undefined, { numeric: true }); });
+      var lvHtml = lvKeys.map(function (lk) {
+        var ss = pg.levels[lk].slice().sort(function (a, b) { var ca = hwCounts(by[a.id]), cb = hwCounts(by[b.id]); return (cb.review - ca.review) || (cb.overdue - ca.overdue) || (cb.waiting - ca.waiting) || a.full_name.localeCompare(b.full_name); });
+        var lc = hwCounts(ss.reduce(function (acc, s) { return acc.concat(by[s.id]); }, [])), lkey = "hwl:" + pk + ":" + lk; keys.push(lkey);
+        var rows = ss.map(function (s) {
+          var c = hwCounts(by[s.id]), skey = "hws:" + s.id; keys.push(skey);
+          return arrowRow(skey, '<span class="t">' + esc(s.full_name) + "</span>" + hwPillsFor(c) + '<span class="lcount">' + by[s.id].length + " homework</span>", hwStudentBody(s, by[s.id]), { cls: "sess", open: !!q || c.review > 0 && !many });
+        });
+        return arrowRow(lkey, "<b>" + (lk === "none" ? "Level not set" : esc(hwLevelName(lk))) + "</b>" + hwPillsFor(lc) + '<span class="lcount">' + ss.length + (ss.length === 1 ? " student" : " students") + "</span>", '<div class="arows">' + limitList("hwsl" + pk + lk, rows, 15) + "</div>", { cls: "fld", open: true });
+      }).join("");
+      return arrowRow(pk2, "<b>" + esc((PRICES[pk] && PRICES[pk].name) || "Other") + "</b>" + hwPillsFor(pc) + '<span class="lcount">' + pg.n + (pg.n === 1 ? " student" : " students") + "</span>", '<div class="arows">' + lvHtml + "</div>", { cls: "fld", open: true });
+    }).join("");
+    return '<div class="acts" style="margin-bottom:8px"><span class="hint">' + shown.length + (shown.length === 1 ? " student" : " students") + '</span><button type="button" class="btn sm sec" data-act="foldall" data-v="' + esc(keys.join("|")) + '" data-open="1">Open all</button><button type="button" class="btn sm sec" data-act="foldall" data-v="' + esc(keys.join("|")) + '" data-open="0">Close all</button></div><div class="arows">' + html + "</div>";
+  }
   function acHomework() {
-    var by = function (st) { return S.assignments.filter(function (a) { return a.status === st; }); };
-    var sec = function (title, list, empty) { return '<div class="sec"><h3>' + title + '</h3><div class="cards">' + (list.map(hwCard).join("") || '<p class="hint">' + empty + "</p>") + "</div></div>"; };
+    var f = hwState(), all = S.assignments, c = hwCounts(all);
     var students = S.students.filter(function (s) { return s.status !== "inactive" && s.status !== "completed"; });
-    return '<div class="panel">' + sec("To review", by("submitted"), "Nothing waiting for your feedback.") + sec("Waiting for the student", by("assigned"), "No open homework.") + sec("Reviewed", by("reviewed").slice(0, 15), "Nothing reviewed yet.") +
-      '<div class="sec"><h3>Assign your own homework</h3><form data-form="newhw" class="addbox"><div class="fields"><div class="f"><label for="nh1">Student</label><select id="nh1" name="student_id" required><option value="">Choose</option>' + students.map(function (s) { return '<option value="' + s.id + '">' + esc(s.full_name) + "</option>"; }).join("") + "</select></div>" +
+    var withHw = {}; all.forEach(function (a) { withHw[a.student_id] = 1; });
+    var progs = {}, lvls = {}; S.students.forEach(function (s) { if (!withHw[s.id]) return; if (s.program) progs[s.program] = 1; if (f.prog === "all" || s.program === f.prog) lvls[s.level_code || "none"] = 1; });
+    var chip = function (v, n, label) { return '<button type="button" class="btn sm ' + (f.st === v ? "" : "sec") + '" data-act="hwst" data-v="' + v + '">' + label + " (" + n + ")</button>"; };
+    var bar = '<div class="acts" style="flex-wrap:wrap;margin-bottom:10px">' + chip("attention", c.review + c.waiting, "Needs attention") + chip("review", c.review, "To review") + chip("waiting", c.waiting, "Waiting for student") + chip("overdue", c.overdue, "Overdue") + chip("all", all.length, "All homework") + "</div>" +
+      '<div class="fields"><div class="f"><label for="hwq">Find a student</label><input id="hwq" type="search" value="' + esc(f.q) + '" placeholder="Name or email" autocomplete="off"></div>' +
+      '<div class="f"><label for="hwprog">Program</label><select id="hwprog"><option value="all">All programs</option>' + Object.keys(progs).sort(function (a, b) { return HW_PROG_ORDER.indexOf(a) - HW_PROG_ORDER.indexOf(b); }).map(function (k) { return '<option value="' + k + '"' + (f.prog === k ? " selected" : "") + ">" + esc((PRICES[k] && PRICES[k].name) || k) + "</option>"; }).join("") + "</select></div>" +
+      '<div class="f"><label for="hwlvl">Level</label><select id="hwlvl"><option value="all">All levels</option>' + Object.keys(lvls).sort(function (a, b) { return a === "none" ? 1 : b === "none" ? -1 : a.localeCompare(b, undefined, { numeric: true }); }).map(function (k) { return '<option value="' + k + '"' + (f.lvl === k ? " selected" : "") + ">" + (k === "none" ? "Level not set" : esc(hwLevelName(k))) + "</option>"; }).join("") + "</select></div></div>";
+    var assign = '<div class="sec"><h3>Assign your own homework</h3>' + foldBox("hwnew", "Assign homework", '<form data-form="newhw" class="addbox"><div class="fields"><div class="f"><label for="nh1">Student</label><select id="nh1" name="student_id" required><option value="">Choose</option>' + students.map(function (s) { return '<option value="' + s.id + '">' + esc(s.full_name) + "</option>"; }).join("") + "</select></div>" +
       '<div class="f"><label for="nh2">Title</label><input id="nh2" name="title" required></div><div class="f"><label for="nh3">Due date</label><input id="nh3" name="due_on" type="date"></div>' +
-      '<div class="f wide"><label for="nh4">Instructions</label><textarea id="nh4" name="instructions"></textarea></div></div><div class="acts"><button class="btn" type="submit">Assign</button></div></form></div></div>';
+      '<div class="f wide"><label for="nh4">Instructions</label><textarea id="nh4" name="instructions"></textarea></div></div><div class="acts"><button class="btn" type="submit">Assign</button></div></form>', false) + "</div>";
+    return '<div class="panel"><div class="sec"><h3>Homework</h3><p class="hint">Grouped by program, then level, then student. Each student shows the current homework first; earlier work and previous levels stay folded.</p>' + bar + '<div id="hwlist">' + hwBoard() + "</div></div>" + assign + "</div>";
   }
 
   /* ---- feedback checkpoints */
@@ -2638,6 +2718,7 @@
     if (window.CLEAR_PL && window.CLEAR_PL.input(e)) return;
     if (window.CLEAR_MK && window.CLEAR_MK.input && window.CLEAR_MK.input(e)) return;
     if (e.target.id === "q") { UI.q = e.target.value; $("#list").innerHTML = studentRows(); return; }
+    if (e.target.id === "hwq") { hwState().q = e.target.value; var hl = $("#hwlist"); if (hl) hl.innerHTML = hwBoard(); return; }
     if (livePrices(e)) return;
     if (e.target.form && e.target.form.getAttribute("data-form") === "addpay") {
       var pf = e.target.form;
@@ -2664,6 +2745,8 @@
       return;
     }
     if (t.id === "srcflt") { UI.srcf = t.value; render(); return; }
+    if (t.id === "hwprog") { hwState().prog = t.value; hwState().lvl = "all"; render(); return; }
+    if (t.id === "hwlvl") { hwState().lvl = t.value; render(); return; }
     if (t.id === "flt") { UI.filter = t.value; $("#list").innerHTML = studentRows(); return; }
     if (ch === "country") {
       var f0 = t.form, c0 = countryByName(t.value);
@@ -2721,6 +2804,7 @@
     if (a === "tosession") { UI.fold = UI.fold || {}; UI.fold["lv:" + id] = true; UI.fold["ss:" + v] = true; UI.stab = "files"; render(); setTimeout(function () { var el = document.getElementById("ss-" + v); if (el) el.scrollIntoView({ block: "start" }); }, 60); return; }
     if (a === "startsess") return openStartSession(id);
     if (a === "foldall") { UI.fold = UI.fold || {}; var want = b.getAttribute("data-open") === "1"; String(v).split("|").forEach(function (k) { if (k !== "srcg:general") UI.fold[k] = want; }); UI.fold["srcg:general"] = true; var fy2 = window.scrollY; render(); window.scrollTo(0, fy2); return; }
+    if (a === "hwst") { hwState().st = v; render(); return; }
     if (a === "fold") { UI.fold = UI.fold || {}; UI.fold[v] = b.getAttribute("aria-expanded") !== "true"; var fy = window.scrollY; render(); window.scrollTo(0, fy); return; }
     if (a === "fetchrate") return updateRateNow(b);
     if (a === "copymsg") { var mt = $("#msgtext"); return copyText(mt ? mt.value : ""); }
