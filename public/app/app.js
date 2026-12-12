@@ -536,7 +536,7 @@
     if (window.CLEAR_MK && window.CLEAR_MK.after) window.CLEAR_MK.after(r);
   }
   function previewBar(s) {
-    return '<div class="pvbar" role="status"><span><b>Preview: what ' + esc(s.full_name.split(" ")[0]) + ' sees.</b> This is her screen exactly, read-only. Typing in the mock sheet works on a practice copy and is never saved to her sheet.</span><a class="btn sm" href="#/students/' + s.id + '">Exit preview</a></div>';
+    return '<div class="pvbar" role="status"><span><b>Preview: what ' + esc(s.full_name.split(" ")[0]) + ' sees.</b> This is their screen exactly, read-only. Typing in the mock sheet works on a practice copy and is never saved to her sheet.</span><a class="btn sm" href="#/students/' + s.id + '">Exit preview</a></div>';
   }
 
   /* ------------------------------------------------------------ admin: today */
@@ -735,9 +735,9 @@
       contactFields("d", s) +
       '<div class="f"><label for="d5">Program</label><select id="d5" name="program"><option value="">Not chosen yet</option>' + opt(Object.keys(PRICES), s.program, mapNames()) + "</select></div>" +
       '<div class="f"><label for="d6">Level (CEFR)</label><select id="d6" name="cefr"><option value="">Not tested yet</option>' + opt(CEFR, s.cefr) + "</select></div>" +
-      '<div class="f"><label for="d6b">CLEAR level (what she sees)</label><select id="d6b" name="level_code"><option value="">Not set</option>' + S.cur_levels.map(function (lv) { return '<option value="' + esc(lv.code) + '"' + (s.level_code === lv.code ? " selected" : "") + ">" + esc(lv.code + " " + lv.name) + "</option>"; }).join("") + "</select></div>" +
+      '<div class="f"><label for="d6b">CLEAR level (what the student sees)</label><select id="d6b" name="level_code"><option value="">Not set</option>' + S.cur_levels.map(function (lv) { return '<option value="' + esc(lv.code) + '"' + (s.level_code === lv.code ? " selected" : "") + ">" + esc(lv.code + " " + lv.name) + "</option>"; }).join("") + "</select></div>" +
       '<div class="f"><label for="d7">Status</label><select id="d7" name="status">' + opt(Object.keys(STATUS), s.status, STATUS) + "</select></div>" +
-      '<div class="f"><label for="d9">Payment due flag</label><select id="d9" name="payment_due"><option value="">No</option><option value="1"' + (s.payment_due ? " selected" : "") + '>Yes: show reminder at top of her account</option></select></div>' +
+      '<div class="f"><label for="d9">Payment due flag</label><select id="d9" name="payment_due"><option value="">No</option><option value="1"' + (s.payment_due ? " selected" : "") + '>Yes: show reminder at the top of their account</option></select></div>' +
       '<div class="f"><label for="d10">What is due (shown to student)</label><input id="d10" name="payment_due_note" placeholder="e.g. Level A1.L2" value="' + esc(s.payment_due_note || "") + '"></div>' +
       '<div class="f wide"><label for="d8">Goal</label><textarea id="d8" name="goal">' + esc(s.goal) + "</textarea></div></div>" +
       '<div class="acts" style="margin-top:12px"><button class="btn" type="submit">Save details</button>' + (s.phone ? '<a class="btn sec" href="' + esc(waLink(s.phone)) + '" target="_blank" rel="noopener">Open WhatsApp chat</a>' : "") + "</div></form></div>" + levelResultSection(s);
@@ -745,7 +745,7 @@
   function levelResultSection(s) {
     if (!S.cur_levels.length) return "";
     var past = (S.level_results || []).filter(function (r) { return r.student_id === s.id; }).sort(function (a, b) { return a.decided_at < b.decided_at ? 1 : -1; });
-    return '<div class="sec"><h3>Level result</h3><p class="hint">A pass moves her to the next level automatically. Needs practice keeps her where she is. The exam will write here too.</p>' +
+    return '<div class="sec"><h3>Level result</h3><p class="hint">A pass moves the student to the next level automatically. Needs practice keeps them where they are. The exam will write here too.</p>' +
       '<form data-form="levelresult" data-id="' + s.id + '"><div class="fields">' +
       '<div class="f"><label for="lr1">Level</label><select id="lr1" name="level_code">' + S.cur_levels.map(function (lv) { return '<option value="' + esc(lv.code) + '"' + (s.level_code === lv.code ? " selected" : "") + ">" + esc(lv.code + " " + lv.name) + "</option>"; }).join("") + "</select></div>" +
       '<div class="f"><label for="lr2">Outcome</label><select id="lr2" name="outcome"><option value="pass">Pass</option><option value="needs_practice">Needs practice</option></select></div>' +
