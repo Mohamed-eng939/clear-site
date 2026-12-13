@@ -345,6 +345,7 @@
         if (window.CLEAR_CL) window.CLEAR_CL.reset();
         if (window.CLEAR_TC) { window.CLEAR_TC.reset(); if (me.role === "admin" || me.role === "teacher") window.CLEAR_TC.ensure(); }
         if (window.CLEAR_MK) { window.CLEAR_MK.reset(); window.CLEAR_MK.load(); }
+        if (window.CLEAR_EX) window.CLEAR_EX.reset();
         if (window.CLEAR_SL) { window.CLEAR_SL.reset(); window.CLEAR_SL.load(); if (me.role === "admin") window.CLEAR_SL.runImports(); }
         render();
       }).catch(function (e) { toast(e.message, true); renderAuth(e.message); });
@@ -398,6 +399,7 @@
     }
     if (current === "academic" && S.academicReady) { var at = !r.a || r.a === "lesson" ? "plan" : r.a; return map(acTabs(), "actab", function (v) { return v === at; }); }
     if (current === "payments" && r.name === "payments") { var pt = UI.payTab || "ledger"; return map([["ledger", "Payments"], ["prices", "Price list and message"]], "paytab", function (v) { return v === pt; }); }
+    if (current === "assessments" && window.CLEAR_AX) { var axa = r.a === "attempt" ? "review" : (r.a || ""); return map(window.CLEAR_AX.subTabs(), "axgo", function (v) { return v === axa; }); }
     if (current === "placement") {
       var m = /Help inbox \((\d+)\)/.exec(inner || ""), pa = r.a || "";
       return map([["", "Pipeline"], ["bank", "Question bank"], ["help", "Help inbox" + (m ? " (" + m[1] + ")" : "")], ["settings", "Settings and preview"]], "plgo", function (v) { return v === pa; });
@@ -495,7 +497,7 @@
   function shell(inner, current) {
     var admin = me.role === "admin", r = route();
     var nav = admin
-      ? [["today", "Today"], ["students", "Students"], ["teachers", "Staff" + (window.CLEAR_TC && window.CLEAR_TC.badge() ? " (" + window.CLEAR_TC.badge() + ")" : "")], ["clients", "Clients"], ["lessons", "Lessons"], ["academic", "Clear Academic"], ["placement", "Placement"], ["payments", "Payments"], ["account", "Account"]]
+      ? [["today", "Today"], ["students", "Students"], ["teachers", "Staff" + (window.CLEAR_TC && window.CLEAR_TC.badge() ? " (" + window.CLEAR_TC.badge() + ")" : "")], ["clients", "Clients"], ["lessons", "Lessons"], ["academic", "Clear Academic"], ["placement", "Placement"], ["assessments", "Assessment Hub"], ["payments", "Payments"], ["account", "Account"]]
       : me.role === "teacher" ? [["me", "My teaching"]] : [["me", "My learning"]];
     var subs = subsFor(current, r, inner), title = "";
     var navHtml = nav.map(function (n) {
@@ -520,6 +522,7 @@
     UI.joinStu = null;
     if (!me) return renderAuth();
     var r = route();
+    if (r.name === "exam" && window.CLEAR_EX && (me.role === "student" || me.role === "admin")) { root.innerHTML = window.CLEAR_EX.page(r); return; }
     if (me.role === "teacher" && window.CLEAR_TC) { root.innerHTML = shell(window.CLEAR_TC.portal(), "me"); return; }
     if (me.role !== "admin") { root.innerHTML = shell(r.name === "receipt" && r.a ? viewReceipt(r.a) : viewMe(), "me"); return; }
     var html;
@@ -531,6 +534,7 @@
     else if (r.name === "preview" && r.a && byId(S.students, r.a)) html = shell(previewBar(byId(S.students, r.a)) + viewMe(byId(S.students, r.a)), "students");
     else if (r.name === "mock" && window.CLEAR_MK) html = shell(window.CLEAR_MK.view(r.a), "students");
     else if (r.name === "placement" && window.CLEAR_PL) html = shell(window.CLEAR_PL.view(r), "placement");
+    else if (r.name === "assessments" && window.CLEAR_AX) html = shell(window.CLEAR_AX.view(r), "assessments");
     else if (r.name === "payments") html = shell(viewPayments(), "payments");
     else if (r.name === "account") html = shell(viewAccount(), "account");
     else if (r.name === "receipt" && r.a) html = shell(viewReceipt(r.a), "payments");
@@ -1776,6 +1780,8 @@
     tabs.push(["files", "Slides and files", 0, 0]);
     var mkHtml = window.CLEAR_MK ? window.CLEAR_MK.studentCard(sArg && sArg.id) : "";
     if (mkHtml) tabs.push(["mock", "Mock test", 0, 0]);
+    var exHtml = window.CLEAR_EX && !sArg ? (window.CLEAR_EX.ensure(), window.CLEAR_EX.studentTab()) : "";
+    if (exHtml) tabs.push(["exams", "Exams", 0, window.CLEAR_EX.attention()]);
     if (reps.length) tabs.push(["reports", "Reports", reps.length, 0]);
     if (pkgs.length || pays.length || owes) tabs.push(["billing", "Package and receipts", 0, owes]);
     if (!sArg) tabs.push(["account", "Account", 0, 0]);
@@ -1799,6 +1805,8 @@
       body = slidesAndFiles(s, mats, sArg);
     } else if (cur === "mock") {
       body = '<div class="panel">' + mkHtml + "</div>";
+    } else if (cur === "exams") {
+      body = exHtml;
     } else if (cur === "reports") {
       body = reportsTab(s, reps);
     } else if (cur === "billing") {
@@ -2751,6 +2759,7 @@
   function onInput(e) {
     if (e.target.id === "tbq") { var tbx = $("#tb"); if (tbx) { tbState(tbx.getAttribute("data-key")).q = e.target.value; applyTb(); } return; }
     if (window.CLEAR_PL && window.CLEAR_PL.input(e)) return;
+    if (window.CLEAR_AX && window.CLEAR_AX.input(e)) return;
     if (window.CLEAR_MK && window.CLEAR_MK.input && window.CLEAR_MK.input(e)) return;
     if (e.target.id === "q") { UI.q = e.target.value; $("#list").innerHTML = studentRows(); return; }
     if (e.target.id === "hwq") { hwState().q = e.target.value; var hl = $("#hwlist"); if (hl) hl.innerHTML = hwBoard(); return; }
@@ -2769,6 +2778,7 @@
     if (ch === "paytoday") { UI.payToday = t.checked; return render(); }
     if (liveSchedule(e)) return;
     if (window.CLEAR_PL && window.CLEAR_PL.change(t, ch)) return;
+    if (window.CLEAR_AX && window.CLEAR_AX.change(t, ch)) return;
     if (window.CLEAR_MK && window.CLEAR_MK.change(t, ch)) return;
     if (window.CLEAR_TC && window.CLEAR_TC.change(t, ch)) return;
     if (window.CLEAR_CL && window.CLEAR_CL.change(t, ch)) return;
@@ -2819,6 +2829,8 @@
     var a = b.getAttribute("data-act"), id = b.getAttribute("data-id"), v = b.getAttribute("data-v");
     if (previewing() && !/^(go|theme|signout|stab|fold|tosession|mk(part|submit)|openreceipt|openfile|print|sl_(show|view))$/.test(a)) { toast("Preview only. Nothing is changed here."); return; }
     if (window.CLEAR_PL && window.CLEAR_PL.click(a, id, v, b)) return;
+    if (window.CLEAR_AX && window.CLEAR_AX.click(a, id, v, b)) return;
+    if (window.CLEAR_EX && window.CLEAR_EX.click(a, id, v, b)) return;
     if (window.CLEAR_MK && window.CLEAR_MK.click(a, id, v, b)) return;
     if (window.CLEAR_TC && window.CLEAR_TC.click(a, id, v, b)) return;
     if (window.CLEAR_CL && window.CLEAR_CL.click(a, id, v, b)) return;
@@ -2947,6 +2959,7 @@
     if (btn) btn.disabled = true;
     var done = function () { if (btn) btn.disabled = false; };
     if (window.CLEAR_PL && window.CLEAR_PL.submit(kind, id, d, done, form)) return;
+    if (window.CLEAR_AX && window.CLEAR_AX.submit(kind, id, d, done, form)) return;
     if (window.CLEAR_MK && window.CLEAR_MK.submit(kind, id, d, done, form)) return;
     if (window.CLEAR_TC && window.CLEAR_TC.submit(kind, id, d, done, form)) return;
     if (window.CLEAR_CL && window.CLEAR_CL.submit(kind, id, d, done, form)) return;
@@ -3045,6 +3058,6 @@
   /* ------------------------------------------------------------ start */
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot); else boot();
   window.__clear = { esc: esc, priceFor: priceFor, role: function () { return me && me.role === "admin" && previewing() ? "student" : me && me.role; }, realRole: function () { return me && me.role; }, previewing: previewing, api: function () {
-    return { viewer: openViewer, foldOpen: foldOpen, sb: sb, arrowRow: arrowRow, foldOpen: foldOpen, clampText: clampText, startSession: openStartSession, students: function () { return S.students; }, esc: esc, toast: toast, role: function () { return me && me.role; }, zonedToMs: zonedToMs, addDays: addDays, EG: EG, dayKey: dayKey, activePackage: activePackage, lessonsList: function () { return S.lessons; }, act: act, ask: ask, unwrap: unwrap, fmtDT: fmtDT, render: render, refresh: refresh, nul: nul, logo: logo, cfgUrl: function () { return window.CLEAR_CONFIG.url; } };
+    return { viewer: openViewer, foldOpen: foldOpen, sb: sb, arrowRow: arrowRow, foldOpen: foldOpen, clampText: clampText, startSession: openStartSession, students: function () { return S.students; }, esc: esc, toast: toast, role: function () { return me && me.role; }, zonedToMs: zonedToMs, addDays: addDays, EG: EG, dayKey: dayKey, activePackage: activePackage, lessonsList: function () { return S.lessons; }, pkgIsPaid: pkgIsPaid, act: act, ask: ask, unwrap: unwrap, fmtDT: fmtDT, render: render, refresh: refresh, nul: nul, logo: logo, cfgUrl: function () { return window.CLEAR_CONFIG.url; } };
   } };
 })();
