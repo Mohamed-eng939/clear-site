@@ -96,7 +96,10 @@
   function nextQ() {
     clearInterval(E.timer);
     if (E.qi >= E.queue.length) return finishWritten();
-    var it = E.queue[E.qi]; E.cur = { it: it, perm: perm(it.options.length, E.attId + it.id), t0: Date.now() }; E.left = E.st.secs_per_q; E.phase = "q"; paint();
+    var it = E.queue[E.qi]; E.cur = { it: it, perm: perm(it.options.length, E.attId + it.id), t0: Date.now() }; E.left = E.st.secs_per_q; E.phase = "q"; paint(); armTimer();
+  }
+  function armTimer() {
+    clearInterval(E.timer);
     E.timer = setInterval(function () {
       E.left = E.st.secs_per_q - (Date.now() - E.cur.t0) / 1000;
       var bar = document.getElementById("exbar"), num = document.getElementById("exleft");
@@ -116,6 +119,23 @@
       var again = E.failed.splice(0); return Promise.all(again.map(function (a) { return rpc("ax_answer", a).catch(function () {}); }));
     }).then(function () { return rpc("ax_finish_written", { p_attempt: E.attId }); }).then(function (f) { E.fig = f; E.phase = "wdone"; paint(); },
       function (e) { E.phase = "error"; E.err = e.message || "We could not save your answers. Please tell your teacher."; paint(); });
+  }
+
+  function skipWritten() {
+    var total = E.st.items.length, left = E.queue.length - (E.phase === "q" ? E.qi : 0), done = total - left, was = E.phase === "q" ? E.left : null;
+    if (E.phase === "q") clearInterval(E.timer);
+    A().ask("You have answered " + done + " of " + total + " written questions. If you skip, the questions you have not answered count as wrong, and you cannot come back to them. Skip the rest of the written part?", "Yes, skip it").then(function (ok) {
+      if (!ok) { if (E.phase === "q" && !E.cur.done) { E.cur.t0 = Date.now() - (E.st.secs_per_q - was) * 1000; armTimer(); } return; }
+      if (E.cur) E.cur.done = true; clearInterval(E.timer); E.skW = true;
+      rpc("ax_event", { p_attempt: E.attId, p_kind: "skip_written", p_detail: "answered " + done + " of " + total }, 1).catch(function () { }).then(finishWritten);
+    });
+  }
+  function skipOral() {
+    var before = E.st.recorded.length, total = before + E.steps.length, done = before + E.si;
+    A().ask("You have recorded " + done + " of " + total + " speaking answers. If you skip, the tasks you have not recorded will have no answer, and you cannot come back to them. Skip the rest and submit the exam?", "Yes, submit now").then(function (ok) {
+      if (!ok) return; E.skO = true; stop();
+      rpc("ax_event", { p_attempt: E.attId, p_kind: "skip_oral", p_detail: "recorded " + done + " of " + total }, 1).catch(function () { }).then(finishAll);
+    });
   }
 
   /* ------------------------------------------------------------ speaking part */
@@ -196,19 +216,19 @@
     if (ph === "load") h = "<p class=\"hint\">Loading…</p>";
     else if (ph === "error") h = '<div class="panel"><h2>Something went wrong</h2><p class="err">' + esc(E.err) + '</p><div class="acts"><button type="button" class="btn" data-act="exleave">Back to my page</button></div></div>';
     else if (ph === "intro0") h = '<div class="panel"><h2>Level exam</h2><p>Before you start, please read this.</p>' + intro() + '<div class="acts"><button type="button" class="btn" data-act="exbegin"' + (E.sub === "starting" ? " disabled" : "") + ">" + (E.sub === "starting" ? "Starting…" : "Start the exam now") + '</button><button type="button" class="btn sec" data-act="exleave">Not now</button></div><p class="hint">When you press Start, the exam opens and cannot be started again.</p></div>';
-    else if (ph === "wintro") h = '<div class="panel"><h2>Written part</h2>' + intro() + '<div class="acts"><button type="button" class="btn" data-act="exgo">Start the written part</button></div></div>';
-    else if (ph === "wresume") h = '<div class="panel"><h2>Welcome back</h2><p>You can continue where you stopped. ' + E.queue.length + ' questions are left.</p><div class="acts"><button type="button" class="btn" data-act="exgo">Continue</button></div></div>';
+    else if (ph === "wintro") h = '<div class="panel"><h2>Written part</h2>' + intro() + '<div class="acts"><button type="button" class="btn" data-act="exgo">Start the written part</button><button type="button" class="btn sec" data-act="exskipw">Skip the written part</button></div></div>';
+    else if (ph === "wresume") h = '<div class="panel"><h2>Welcome back</h2><p>You can continue where you stopped. ' + E.queue.length + ' questions are left.</p><div class="acts"><button type="button" class="btn" data-act="exgo">Continue</button><button type="button" class="btn sec" data-act="exskipw">Skip the rest of the written part</button></div></div>';
     else if (ph === "q") {
       var it = E.cur.it, total = st.items.length, n = total - E.queue.length + E.qi + 1, stem = esc(it.stem).replace(/_{3,}/g, '<span class="exgap">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</span>');
       h = '<div class="panel exq"><div class="exmeta"><span>Question ' + n + " of " + total + " · " + (it.section === "vocab" ? "Vocabulary" : "Grammar") + '</span><span class="extime"><b id="exleft">' + Math.max(0, Math.ceil(E.left)) + '</b> s</span></div><div class="exbarw"><div class="exbar" id="exbar" style="width:' + Math.max(0, E.left / st.secs_per_q * 100) + '%"></div></div>' +
-        '<p class="exstem">' + stem + '</p><div class="exopts">' + E.cur.perm.map(function (o, k) { return '<button type="button" class="exopt" data-act="expick" data-v="' + k + '">' + esc(it.options[o]) + "</button>"; }).join("") + "</div></div>";
+        '<p class="exstem">' + stem + '</p><div class="exopts">' + E.cur.perm.map(function (o, k) { return '<button type="button" class="exopt" data-act="expick" data-v="' + k + '">' + esc(it.options[o]) + "</button>"; }).join("") + '</div><div class="acts"><button type="button" class="linkbtn" data-act="exskipw">Skip the rest of the written part</button></div></div>';
     }
     else if (ph === "wsaving") h = '<div class="panel"><h2>Saving…</h2><p class="hint">Please wait. Do not close this page.</p></div>';
     else if (ph === "wdone") h = '<div class="panel"><h2>Written part finished</h2><p>Well done. Next is the speaking part. You will record your voice. ' + ar("التالي هو جزء التحدث. سوف تسجّل صوتك.") + '</p><div class="acts"><button type="button" class="btn" data-act="exoral">Go to the speaking part</button></div></div>';
     else if (ph === "mic") h = '<div class="panel"><h2>Speaking part</h2><p>You will see ' + E.steps.length + ' short tasks. You get a little time to think, then the recording starts. Speak clearly. Do not read from a script.</p>' + ar("سترى مهام قصيرة. لديك وقت قصير للتفكير ثم يبدأ التسجيل. تحدّث بوضوح.") +
       '<p>First, we need your microphone. You can also turn the camera on. The camera is optional.</p>' + ar("نحتاج الآن إلى الميكروفون. الكاميرا اختيارية.") +
-      '<div class="acts"><button type="button" class="btn" data-act="exmic" data-v="0"' + (E.sub === "asking" ? " disabled" : "") + '>Use my microphone</button><button type="button" class="btn sec" data-act="exmic" data-v="1"' + (E.sub === "asking" ? " disabled" : "") + ">Microphone and camera</button></div></div>";
-    else if (ph === "oready") h = '<div class="panel"><h2>Your microphone is ready</h2><p>Quick check: say your name now. The bar below moves when the microphone hears you.</p><div class="exmeter" aria-hidden="true"><i id="exlvl"></i></div><p class="hint" id="exheard">Waiting for your voice…</p><p class="hint">Your browser shows a small red dot on the tab while the microphone is on. That is normal.</p><div class="acts"><button type="button" class="btn" data-act="exnext">Start the first task</button></div></div>';
+      '<div class="acts"><button type="button" class="btn" data-act="exmic" data-v="0"' + (E.sub === "asking" ? " disabled" : "") + '>Use my microphone</button><button type="button" class="btn sec" data-act="exmic" data-v="1"' + (E.sub === "asking" ? " disabled" : "") + ">Microphone and camera</button><button type=\"button\" class=\"btn sec\" data-act=\"exskipo\">Skip the speaking part and submit</button></div></div>";
+    else if (ph === "oready") h = '<div class="panel"><h2>Your microphone is ready</h2><p>Quick check: say your name now. The bar below moves when the microphone hears you.</p><div class="exmeter" aria-hidden="true"><i id="exlvl"></i></div><p class="hint" id="exheard">Waiting for your voice…</p><p class="hint">Your browser shows a small red dot on the tab while the microphone is on. That is normal.</p><div class="acts"><button type="button" class="btn" data-act="exnext">Start the first task</button><button type="button" class="btn sec" data-act="exskipo">Skip the speaking part and submit</button></div></div>';
     else if (ph === "prep" || ph === "rec" || ph === "saving" || ph === "retry") h = taskHtml(ph);
     else if (ph === "done") h = doneHtml();
     el.innerHTML = head + h;
@@ -226,15 +246,15 @@
     var ctx = t.kind === "roleplay" && s.q === 0 && t.context ? '<p class="exctx">' + esc(t.context) + "</p>" : "";
     var prompt = t.kind === "roleplay" ? '<p class="exstem">' + esc(s.text) + "</p>" : "<p>" + esc(t.brief) + "</p>";
     var top = '<div class="exmeta"><span>Task ' + n + " of " + tot + " · " + esc(t.title) + "</span></div>";
-    if (ph === "prep") return '<div class="panel">' + top + ctx + pic + prompt + '<p class="exgetready">' + (s.q === 0 ? "Get ready. Think about what you will say." : "Get ready.") + ' Recording starts in <b id="exleft">' + mmss(E.left) + '</b></p><div class="acts"><button type="button" class="btn" data-act="exrec">I am ready, start now</button></div></div>';
+    if (ph === "prep") return '<div class="panel">' + top + ctx + pic + prompt + '<p class="exgetready">' + (s.q === 0 ? "Get ready. Think about what you will say." : "Get ready.") + ' Recording starts in <b id="exleft">' + mmss(E.left) + '</b></p><div class="acts"><button type="button" class="btn" data-act="exrec">I am ready, start now</button><button type="button" class="btn sec" data-act="exskipo">Skip the rest and submit</button></div></div>';
     if (ph === "rec") return '<div class="panel">' + top + pic + prompt + '<p class="exrecline"><span class="exdot" aria-hidden="true"></span><b>Recording.</b> Speak now. ' + ar("جارٍ التسجيل… تحدّث الآن.") + ' Time left: <b id="exleft">' + mmss(E.left) + '</b></p><div class="exmeter" aria-hidden="true"><i id="exlvl"></i></div>' + (E.cam ? '<video id="exprev" class="exprev" muted playsinline></video>' : "") + '<div class="acts"><button type="button" class="btn" id="exstop" data-act="exstop" disabled>I have finished</button></div></div>';
     if (ph === "saving") return '<div class="panel">' + top + '<h2>Saving your answer…</h2><p class="hint">Please wait. Do not close this page.</p></div>';
-    return '<div class="panel">' + top + '<h2>The upload did not work</h2><p class="err">' + esc(E.err) + '</p><p>Your recording is still here. Check your internet, then try again.</p><div class="acts"><button type="button" class="btn" data-act="exretry">Try again</button></div></div>';
+    return '<div class="panel">' + top + '<h2>The upload did not work</h2><p class="err">' + esc(E.err) + '</p><p>Your recording is still here. Check your internet, then try again.</p><div class="acts"><button type="button" class="btn" data-act="exretry">Try again</button><button type="button" class="btn sec" data-act="exskipo">Skip the rest and submit</button></div></div>';
   }
   function doneHtml() {
     var f = E.fig || {}, isTest = E.st && E.st.is_test;
     return '<div class="panel"><h2>You finished the exam</h2><p>Written part: <b>' + ((f.vocab || 0) + (f.grammar || 0)) + " of " + ((f.vocab_of || 25) + (f.grammar_of || 25)) + ' questions correct</b> (vocabulary ' + (f.vocab || 0) + " of " + (f.vocab_of || 25) + ", grammar " + (f.grammar || 0) + " of " + (f.grammar_of || 25) + ").</p>" +
-      "<p>Your teacher is now listening to your speaking. The speaking points, your total and your feedback will appear in your Exams tab when they are ready.</p>" + ar("المعلم يستمع الآن إلى تحدثك. ستظهر النتيجة والملاحظات في صفحة الامتحانات عندما تكون جاهزة.") +
+      (E.skW ? "<p class=\"hint\">You skipped part of the written part. The questions you did not answer count as wrong.</p>" : "") + (E.skO ? "<p class=\"hint\">You skipped part of the speaking part. Your teacher will review what you recorded.</p>" : "") + "<p>Your teacher is now listening to your speaking. The speaking points, your total and your feedback will appear in your Exams tab when they are ready.</p>" + ar("المعلم يستمع الآن إلى تحدثك. ستظهر النتيجة والملاحظات في صفحة الامتحانات عندما تكون جاهزة.") +
       (isTest ? '<p class="hint">This was a test attempt. Find it in the Assessment Hub under To review.</p>' : "") + '<div class="acts"><button type="button" class="btn" data-act="exleave">' + (isTest ? "Back to the Hub" : "Back to my page") + "</button></div></div>";
   }
 
@@ -246,6 +266,8 @@
     if (a === "exbegin") { startAttempt(); return true; }
     if (a === "exleave") { var test = E.st && E.st.is_test; stop(); listen(false); E.key = null; E.my = null; E.phase = "load"; location.hash = test ? "#/assessments/review" : (A().role() === "admin" ? "#/assessments" : "#/me"); return true; }
     if (a === "exgo") { nextQ(); return true; }
+    if (a === "exskipw") { skipWritten(); return true; }
+    if (a === "exskipo") { skipOral(); return true; }
     if (a === "expick") { pick(Number(v)); return true; }
     if (a === "exoral") { rpc("ax_state", { p_attempt: E.attId }).then(function (st) { E.st = st; enterOral(); }); return true; }
     if (a === "exmic") { mic(v === "1"); return true; }

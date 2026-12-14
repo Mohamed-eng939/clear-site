@@ -229,6 +229,17 @@
     } catch (e) { X.d = { id: att.id, error: e.message }; a.toast(e.message, true); }
     a.render();
   }
+  function delAttempt(id) {
+    var t = byId(X.attempts, id); if (!t) return; var api = A(), sb = api.sb, r = revOf(id);
+    var who = t.is_test ? "this test attempt" : "the attempt of " + stuName(t.student_id);
+    api.ask("Delete " + who + "? " + (r && r.status === "final" ? "Its released result and feedback will be removed as well. " : "") + "The answers, recordings and notes are deleted for good. " + (t.is_test ? "" : "The student can then be unlocked and take the exam again. "), "Yes, delete it").then(function (ok) {
+      if (!ok) return;
+      sb.rpc("ax_delete_attempt", { p_attempt: id }).then(function (res) {
+        if (res.error) throw res.error; var paths = res.data || [];
+        return (paths.length ? sb.storage.from("exam-recordings").remove(paths) : Promise.resolve()).then(function () { reload(); });
+      }).then(function () { X.d = null; api.toast("Attempt deleted."); location.hash = "#/assessments"; }, function (e) { api.toast(e.message, true); });
+    });
+  }
   function viewAttempt(id) {
     var t = byId(X.attempts, id); if (!t) return '<div class="empty"><b>Not found</b></div>';
     if (!X.d || X.d.id !== id) loadDetail(t);
@@ -238,7 +249,8 @@
     if (d.error) return back + '<p class="err">' + E(d.error) + "</p>";
     var r = revOf(id), f = figs(t, r);
     var head = '<div class="panel" style="margin-top:12px"><div><h2>' + E(t.is_test ? "Test attempt" : stuName(t.student_id)) + '</h2><p class="hint">' + E(ex ? ex.title : "") + " · started " + E(dt(t.started_at)) + (t.submitted_at ? " · finished " + E(dt(t.submitted_at)) : " · not finished") + (t.camera_on ? " · camera on" : " · camera off") + '</p></div></div>';
-    return back + head + writtenPanel(t, d, ex) + integrity(d) + oralPanel(t, d, ex) + finalPanel(t, d, ex, r, f);
+    var del = '<div class="panel noprint" style="margin-top:14px"><div class="sec"><h3>Delete this attempt</h3><p class="hint">Removes the answers, recordings, notes and review of this attempt so the student can be unlocked and take the exam again. ' + (t.is_test ? "" : "A level result that already moved the student on is kept. ") + 'This cannot be undone.</p><div class="acts"><button type="button" class="btn danger sm" data-act="axdelattempt" data-id="' + t.id + '">Delete this attempt</button></div></div></div>';
+    return back + head + writtenPanel(t, d, ex) + integrity(d) + oralPanel(t, d, ex) + finalPanel(t, d, ex, r, f) + del;
   }
   function writtenPanel(t, d, ex) {
     if (t.vocab_score == null) return '<div class="panel" style="margin-top:14px"><div class="sec"><h3>Written part</h3><p class="hint">The student has not finished the written part.</p></div></div>';
@@ -247,14 +259,16 @@
     var fam = {}; wrong.forEach(function (x) { var k = x.i.misconceptions && x.i.misconceptions.family; if (k) fam[k] = (fam[k] || 0) + 1; });
     var top = Object.keys(fam).sort(function (a, b) { return fam[b] - fam[a]; }).slice(0, 6).map(function (k) { return pill((FAM[k] || k) + " ×" + fam[k], fam[k] > 1 ? "warn" : ""); }).join(" ");
     var rows = wrong.map(function (x) { return "<tr><td>" + E(x.i.section === "vocab" ? "Vocabulary" : "Grammar") + "</td><td>" + E(x.i.stem) + "</td><td>" + (x.r.chosen_index == null ? "<i>no answer</i>" : E(x.i.options[x.r.chosen_index])) + "</td><td>" + E(x.i.options[x.i.correct_index]) + "</td></tr>"; }).join("");
-    var n = t.vocab_score + t.grammar_score, tot = ex ? ex.vocab_n + ex.grammar_n : 50;
+    var n = t.vocab_score + t.grammar_score, tot = ex ? ex.vocab_n + ex.grammar_n : 50, unans = Math.max(0, tot - d.resp.length);
     return '<div class="panel" style="margin-top:14px"><div class="sec"><h3>Written part (marked automatically)</h3><p><b style="font:600 24px/1.2 var(--display)">' + n + " of " + tot + '</b> <span class="hint">correct · vocabulary ' + t.vocab_score + " of " + (ex ? ex.vocab_n : 25) + " · grammar " + t.grammar_score + " of " + (ex ? ex.grammar_n : 25) + "</span></p>" +
+      (unans ? '<p class="hint">' + unans + " question" + (unans > 1 ? "s were" : " was") + " skipped. The student left the written part early, so these count as wrong.</p>" : "") +
       (top ? '<p class="pills">' + top + '</p><p class="hint">The patterns above feed the written paragraph of the draft feedback.</p>' : "") +
       (rows ? '<details><summary class="hint">The ' + wrong.length + " wrong or missed answers</summary><div style=\"overflow-x:auto\"><table class=\"pltbl\"><thead><tr><th>Section</th><th>Question</th><th>Answered</th><th>Correct</th></tr></thead><tbody>" + rows + "</tbody></table></div></details>" : '<p class="hint">Every answer was correct.</p>') + "</div></div>";
   }
   function integrity(d) {
     var c = function (k) { return d.evs.filter(function (e) { return e.kind === k; }).length; };
     var chips = []; if (c("tab_hidden")) chips.push(pill("Left the page " + c("tab_hidden") + "×", "warn")); if (c("copy") + c("paste")) chips.push(pill("Copy or paste tried " + (c("copy") + c("paste")) + "×", "warn"));
+    d.evs.forEach(function (e) { if (e.kind === "skip_written") chips.push(pill("Skipped the rest of the written part (" + e.detail + ")", "warn")); if (e.kind === "skip_oral") chips.push(pill("Skipped the rest of the speaking part (" + e.detail + ")", "warn")); });
     return '<div class="panel" style="margin-top:14px"><div class="sec"><h3>Integrity signals</h3>' + (chips.length ? '<p class="pills">' + chips.join(" ") + "</p>" : '<p class="hint">Nothing unusual was recorded.</p>') + '<p class="hint">These are signals, not proof. Use them together with how the speaking sounds.</p></div></div>';
   }
   function promptOf(task, q) {
@@ -271,8 +285,9 @@
         recs.map(function (rc) { return recBlock(rc, task); }).join("") + "</div>";
     }).join("");
     var missing = tasks.filter(function (k) { return k.active && !d.recs.some(function (x) { return x.task_id === k.id; }); }).length;
+    var skipped = tasks.filter(function (k) { return k.active && !d.recs.some(function (x) { return x.task_id === k.id; }); }).map(function (k) { return "Task " + k.position; }).join(", ");
     return '<div class="panel" style="margin-top:14px"><div class="sec"><h3>Speaking recordings</h3><p class="hint">Listen, then write notes in the three boxes under each recording. The notes become the draft of the final feedback. The time on a note is where the recording was when you added it; tap it to jump back.</p>' +
-      (blocks || '<p class="hint">No recordings yet.</p>') + (missing && blocks ? '<p class="hint">' + missing + " task" + (missing > 1 ? "s have" : " has") + " no recording.</p>" : "") + "</div></div>";
+      (blocks || '<p class="hint">No recordings yet.</p>') + (missing && blocks ? '<p class="hint">' + missing + " task" + (missing > 1 ? "s have" : " has") + " no recording (" + E(skipped) + "). Only what was recorded is reviewed.</p>" : "") + "</div></div>";
   }
   function recBlock(rc, task) {
     var media = !rc.url ? '<p class="hint">The file could not be opened.</p>' : (rc.has_video ? '<video id="axp' + rc.id + '" controls preload="metadata" src="' + E(rc.url) + '" class="axplayer"></video>' : '<audio id="axp' + rc.id + '" controls preload="metadata" src="' + E(rc.url) + '" class="axplayer"></audio>');
@@ -362,6 +377,7 @@
     if (a.indexOf("ax") !== 0 || a === "axstart") return false;
     var api = A(), sb = api.sb;
     if (a === "axgo") { X.d = null; location.hash = "#/assessments" + (v ? "/" + v : ""); return true; }
+    if (a === "axdelattempt") { delAttempt(id); return true; }
     if (a === "axopen") { X.d = null; location.hash = "#/assessments/attempt/" + id; return true; }
     if (a === "axmore") { X.resN += 30; api.render(); return true; }
     if (a === "axbmore") { X.bank.n += 40; api.render(); return true; }
