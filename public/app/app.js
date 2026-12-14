@@ -1780,8 +1780,10 @@
     tabs.push(["files", "Slides and files", 0, 0]);
     var mkHtml = window.CLEAR_MK ? window.CLEAR_MK.studentCard(sArg && sArg.id) : "";
     if (mkHtml) tabs.push(["mock", "Mock test", 0, 0]);
-    var exHtml = window.CLEAR_EX && !sArg ? (window.CLEAR_EX.ensure(), window.CLEAR_EX.studentTab()) : "";
-    if (exHtml) tabs.push(["exams", "Exams", 0, window.CLEAR_EX.attention()]);
+    var exHtml = "", exDot = false;
+    if (window.CLEAR_EX && !sArg) { window.CLEAR_EX.ensure(); exHtml = window.CLEAR_EX.studentTab(); exDot = window.CLEAR_EX.attention(); }
+    else if (window.CLEAR_AX && sArg) { var exPv = window.CLEAR_AX.preview(sArg.id); exHtml = exPv.html; exDot = exPv.dot; }
+    if (exHtml) tabs.push(["exams", "Exams", 0, exDot]);
     if (reps.length) tabs.push(["reports", "Reports", reps.length, 0]);
     if (pkgs.length || pays.length || owes) tabs.push(["billing", "Package and receipts", 0, owes]);
     if (!sArg) tabs.push(["account", "Account", 0, 0]);

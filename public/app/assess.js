@@ -50,7 +50,7 @@
       X.attempts = a.unwrap(r[4]) || []; X.reviews = a.unwrap(r[5]) || []; X.comp = a.unwrap(r[6]) || [];
       var lv = {}; (a.unwrap(r[8]) || []).forEach(function (l) { lv[l.id] = l.code; });
       X.lvlOf = {}; (a.unwrap(r[7]) || []).forEach(function (c) { X.lvlOf[c.id] = lv[c.level_id]; });
-      X.loaded = true; X.loading = false; a.render();
+      X.loaded = true; X.loading = false; X.at = Date.now(); a.render();
     }).catch(function (e) { X.loading = false; a.toast(e.message, true); });
   }
   function reload() { X.loaded = false; X.d = null; load(); }
@@ -464,5 +464,24 @@
     return false;
   }
 
-  window.CLEAR_AX = { view: view, click: click, change: function (t, ch) { return change(t, ch) || changeScore(t); }, submit: submit, input: input, subTabs: subTabs, reload: reload, res: X };
+  /* what the teacher sees in "see what the student sees": the Exams tab as the student would find it */
+  function preview(sid) {
+    if (A().role() !== "admin") return { html: "", dot: false };
+    if (!X.loaded) { load(); return { html: "", dot: false }; }
+    if (!X.loading && Date.now() - (X.at || 0) > 30000) { X.at = Date.now(); load(); }
+    var now = new Date(), cards = [], dot = false;
+    X.unlocks.filter(function (u) { return u.student_id === sid && u.status === "open" && new Date(u.expires_at) > now; }).forEach(function (u) {
+      var ex = examOf(u.exam_id); dot = true;
+      cards.push('<div class="card"><div class="l1"><span class="t">' + E(ex ? ex.title : "Level exam") + '</span>' + pill("Ready to start", "ok") + '</div><span class="hint">Your teacher has opened this exam for you until ' + E(dt(u.expires_at)) + '. Find a quiet place, use headphones if you can, and allow about 45 minutes.</span><div class="acts"><button type="button" class="btn" disabled>Open the exam</button></div></div>');
+    });
+    X.attempts.filter(function (t) { return t.student_id === sid && !t.is_test; }).forEach(function (t) {
+      var ex = examOf(t.exam_id), r = revOf(t.id), rel = r && r.status === "final";
+      if (t.stage !== "submitted") { dot = true; cards.push('<div class="card"><div class="l1"><span class="t">' + E(ex ? ex.title : "Level exam") + '</span>' + pill("Not finished", "warn") + '</div><span class="hint">Started ' + E(dt(t.started_at)) + '.</span><div class="acts"><button type="button" class="btn" disabled>Continue the exam</button></div></div>'); return; }
+      var f = figs(t, r);
+      cards.push('<div class="card"><div class="l1"><span class="t">' + E(ex ? ex.title : "Level exam") + '</span>' + pill(rel ? (r.outcome === "pass" ? "Pass" : "Needs practice") : "Waiting for your teacher", rel ? (r.outcome === "pass" ? "ok" : "warn") : "") + '</div><span class="hint">Written part: ' + (t.vocab_score + t.grammar_score) + " of " + (ex ? ex.vocab_n + ex.grammar_n : 50) + " questions correct.</span>" + (rel ? '<span class="hint">Speaking ' + (f.spoken == null ? "" : f.spoken + " of 50") + (f.overall == null ? "" : " · Total " + f.overall + " of 100") + "</span>" : '<span class="hint">Your teacher is listening to your speaking. The speaking points, your total and your feedback appear here when they are ready.</span>') + "</div>");
+    });
+    if (!cards.length) return { html: "", dot: false };
+    return { html: '<div class="panel"><div class="sec"><h3>Your level exams</h3><div class="cards">' + cards.join("") + '</div><p class="hint">This is a preview. The buttons work only on the student\'s own screen.</p></div></div>', dot: dot };
+  }
+  window.CLEAR_AX = { preview: preview, view: view, click: click, change: function (t, ch) { return change(t, ch) || changeScore(t); }, submit: submit, input: input, subTabs: subTabs, reload: reload, res: X };
 })();
