@@ -497,3 +497,5 @@ video.axplayer{border-radius:var(--r)}
 @keyframes expulse{50%{opacity:.25}}
 .exprev{width:180px;border-radius:var(--r)}
 .exfb{background:var(--soft);border-radius:var(--r);padding:10px 12px;margin:6px 0 0}
+.exmeter{height:12px;border-radius:6px;background:var(--line);overflow:hidden;max-width:360px}
+.exmeter i{display:block;height:100%;width:0;background:var(--positive);transition:width .08s linear}

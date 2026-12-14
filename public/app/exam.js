@@ -173,7 +173,20 @@
       function (e) { E.phase = "error"; E.err = e.message || "We could not finish. Please tell your teacher."; paint(); });
   }
   function stop() { clearInterval(E.timer); if (E.rec && E.rec.state === "recording") { E.rec.onstop = null; try { E.rec.stop(); } catch (e) { } } }
-  function releaseStream() { if (E.stream) { E.stream.getTracks().forEach(function (t) { t.stop(); }); E.stream = null; } }
+  function meter() {
+    if (E.mt || !E.stream) return;
+    try {
+      var AC = window.AudioContext || window.webkitAudioContext; E.ac = new AC(); if (E.ac.resume) E.ac.resume();
+      var src = E.ac.createMediaStreamSource(E.stream), an = E.ac.createAnalyser(); an.fftSize = 512; src.connect(an); var buf = new Uint8Array(an.fftSize), heard = 0;
+      E.mt = setInterval(function () {
+        an.getByteTimeDomainData(buf); var pk = 0; for (var i = 0; i < buf.length; i++) { var d = Math.abs(buf[i] - 128) / 128; if (d > pk) pk = d; }
+        var bar = document.getElementById("exlvl"); if (bar) bar.style.width = Math.min(100, Math.round(pk * 220)) + "%";
+        if (pk > 0.06) heard++; var h = document.getElementById("exheard"); if (h && heard > 3) h.textContent = "We can hear you. Your microphone is working.";
+      }, 80);
+    } catch (e) { E.mt = 0; }
+  }
+  function unmeter() { if (E.mt) { clearInterval(E.mt); E.mt = 0; } if (E.ac) { try { E.ac.close(); } catch (e) { } E.ac = null; } }
+  function releaseStream() { unmeter(); if (E.stream) { E.stream.getTracks().forEach(function (t) { t.stop(); }); E.stream = null; } }
 
   /* ------------------------------------------------------------ painting */
   function paint() {
@@ -195,10 +208,11 @@
     else if (ph === "mic") h = '<div class="panel"><h2>Speaking part</h2><p>You will see ' + E.steps.length + ' short tasks. You get a little time to think, then the recording starts. Speak clearly. Do not read from a script.</p>' + ar("سترى مهام قصيرة. لديك وقت قصير للتفكير ثم يبدأ التسجيل. تحدّث بوضوح.") +
       '<p>First, we need your microphone. You can also turn the camera on. The camera is optional.</p>' + ar("نحتاج الآن إلى الميكروفون. الكاميرا اختيارية.") +
       '<div class="acts"><button type="button" class="btn" data-act="exmic" data-v="0"' + (E.sub === "asking" ? " disabled" : "") + '>Use my microphone</button><button type="button" class="btn sec" data-act="exmic" data-v="1"' + (E.sub === "asking" ? " disabled" : "") + ">Microphone and camera</button></div></div>";
-    else if (ph === "oready") h = '<div class="panel"><h2>Your microphone is ready</h2><p>Quick check: say your name now. If you see the red dot move in the tasks, it is working.</p><div class="acts"><button type="button" class="btn" data-act="exnext">Start the first task</button></div></div>';
+    else if (ph === "oready") h = '<div class="panel"><h2>Your microphone is ready</h2><p>Quick check: say your name now. The bar below moves when the microphone hears you.</p><div class="exmeter" aria-hidden="true"><i id="exlvl"></i></div><p class="hint" id="exheard">Waiting for your voice…</p><p class="hint">Your browser shows a small red dot on the tab while the microphone is on. That is normal.</p><div class="acts"><button type="button" class="btn" data-act="exnext">Start the first task</button></div></div>';
     else if (ph === "prep" || ph === "rec" || ph === "saving" || ph === "retry") h = taskHtml(ph);
     else if (ph === "done") h = doneHtml();
     el.innerHTML = head + h;
+    if ((ph === "oready" || ph === "rec") && E.stream) meter(); else unmeter();
     if (ph === "rec" && E.cam && E.stream) { var v = document.getElementById("exprev"); if (v) { v.srcObject = E.stream; v.play().catch(function () { }); } }
   }
   function intro() {
@@ -208,12 +222,12 @@
   }
   function taskHtml(ph) {
     var s = step(), t = s.t, n = E.si + 1, tot = E.steps.length;
-    var pic = t.kind === "image" ? (t.image_path ? '<img class="eximg" src="' + esc(A().cfgUrl() + "/storage/v1/object/public/exam-images/" + t.image_path) + '" alt="The picture for this task">' : "") : "";
+    var pic = t.kind === "image" ? (t.image_path ? '<img class="eximg" src="' + esc(A().cfgUrl() + "/storage/v1/object/public/exam-images/" + t.image_path) + '" alt="The picture for this task">' : '<p class="exctx">' + (E.st && E.st.is_test ? "Test attempt: the picture for this task has not been uploaded yet." : "The picture is not available. Please tell your teacher.") + "</p>") : "";
     var ctx = t.kind === "roleplay" && s.q === 0 && t.context ? '<p class="exctx">' + esc(t.context) + "</p>" : "";
     var prompt = t.kind === "roleplay" ? '<p class="exstem">' + esc(s.text) + "</p>" : "<p>" + esc(t.brief) + "</p>";
     var top = '<div class="exmeta"><span>Task ' + n + " of " + tot + " · " + esc(t.title) + "</span></div>";
     if (ph === "prep") return '<div class="panel">' + top + ctx + pic + prompt + '<p class="exgetready">' + (s.q === 0 ? "Get ready. Think about what you will say." : "Get ready.") + ' Recording starts in <b id="exleft">' + mmss(E.left) + '</b></p><div class="acts"><button type="button" class="btn" data-act="exrec">I am ready, start now</button></div></div>';
-    if (ph === "rec") return '<div class="panel">' + top + pic + prompt + '<p class="exrecline"><span class="exdot" aria-hidden="true"></span><b>Recording.</b> Speak now. ' + ar("جارٍ التسجيل… تحدّث الآن.") + ' Time left: <b id="exleft">' + mmss(E.left) + '</b></p>' + (E.cam ? '<video id="exprev" class="exprev" muted playsinline></video>' : "") + '<div class="acts"><button type="button" class="btn" id="exstop" data-act="exstop" disabled>I have finished</button></div></div>';
+    if (ph === "rec") return '<div class="panel">' + top + pic + prompt + '<p class="exrecline"><span class="exdot" aria-hidden="true"></span><b>Recording.</b> Speak now. ' + ar("جارٍ التسجيل… تحدّث الآن.") + ' Time left: <b id="exleft">' + mmss(E.left) + '</b></p><div class="exmeter" aria-hidden="true"><i id="exlvl"></i></div>' + (E.cam ? '<video id="exprev" class="exprev" muted playsinline></video>' : "") + '<div class="acts"><button type="button" class="btn" id="exstop" data-act="exstop" disabled>I have finished</button></div></div>';
     if (ph === "saving") return '<div class="panel">' + top + '<h2>Saving your answer…</h2><p class="hint">Please wait. Do not close this page.</p></div>';
     return '<div class="panel">' + top + '<h2>The upload did not work</h2><p class="err">' + esc(E.err) + '</p><p>Your recording is still here. Check your internet, then try again.</p><div class="acts"><button type="button" class="btn" data-act="exretry">Try again</button></div></div>';
   }
