@@ -376,7 +376,7 @@
   function click(a, id, v) {
     if (a.indexOf("ax") !== 0 || a === "axstart") return false;
     var api = A(), sb = api.sb;
-    if (a === "axgo") { X.d = null; location.hash = "#/assessments" + (v ? "/" + v : ""); return true; }
+    if (a === "axgo") { X.d = null; X.loaded = false; location.hash = "#/assessments" + (v ? "/" + v : ""); return true; }
     if (a === "axdelattempt") { delAttempt(id); return true; }
     if (a === "axopen") { X.d = null; location.hash = "#/assessments/attempt/" + id; return true; }
     if (a === "axmore") { X.resN += 30; api.render(); return true; }
