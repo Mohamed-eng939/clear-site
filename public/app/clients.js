@@ -43,7 +43,10 @@
   function levelsOf(did) { return C.levels.filter(function (l) { return l.deal_id === did; }).sort(function (a, b) { return a.number - b.number; }); }
   function paysOf(did) { return C.pays.filter(function (p) { return p.deal_id === did; }).sort(function (a, b) { return a.paid_on < b.paid_on ? 1 : -1; }); }
   function sumPays(list) { return list.reduce(function (t, p) { return t + Number(p.amount); }, 0); }
-  function levelPaid(l) { var got = sumPays(C.pays.filter(function (p) { return p.level_id === l.id; })), price = Number(l.price) || 0; return { got: got, price: price, state: price > 0 && got >= price - 0.005 ? "paid" : got > 0 ? "part" : "none" }; }
+  function allocOf(pid) { return (C.allocs || []).filter(function (a) { return a.payment_id === pid; }); }
+  /* what is left of a payment that was not tied to one level and not yet applied to levels */
+  function unapplied(p) { return p.level_id ? 0 : Math.max(0, Math.round((Number(p.amount) - sumPays(allocOf(p.id))) * 100) / 100); }
+  function levelPaid(l) { var got = sumPays(C.pays.filter(function (p) { return p.level_id === l.id; })) + sumPays((C.allocs || []).filter(function (a) { return a.level_id === l.id; })), price = Number(l.price) || 0; return { got: got, price: price, state: price > 0 && got >= price - 0.005 ? "paid" : got > 0 ? "part" : "none" }; }
   /* money grouped by currency, e.g. "$1,200 · EGP 5,000" */
   function byCur(items, fn) {
     var t = {}; items.forEach(function (d) { var v = fn(d); if (v) t[d.currency] = (t[d.currency] || 0) + v; });
@@ -57,12 +60,12 @@
     C.loading = true;
     var sb = A().sb, q = function (p) { return Promise.resolve(p).then(function (r) { return r.error ? [] : (r.data || []); }, function () { return []; }); };
     Promise.all([q(sb.from("clients").select("*").order("created_at", { ascending: false })), q(sb.from("client_deals").select("*").order("created_at", { ascending: true })),
-      q(sb.from("client_levels").select("*")), q(sb.from("client_payments").select("*"))]).then(function (r) {
-      C.clients = r[0]; C.deals = r[1]; C.levels = r[2]; C.pays = r[3]; C.loaded = true; C.loading = false; A().render();
+      q(sb.from("client_levels").select("*")), q(sb.from("client_payments").select("*")), q(sb.from("client_payment_levels").select("*"))]).then(function (r) {
+      C.clients = r[0]; C.deals = r[1]; C.levels = r[2]; C.pays = r[3]; C.allocs = r[4]; C.loaded = true; C.loading = false; A().render();
     });
   }
   function reload() { C.loaded = false; load(true); }
-  function reset() { C.loaded = false; C.loading = false; C.clients = []; C.deals = []; C.levels = []; C.pays = []; C.newDeal = {}; }
+  function reset() { C.loaded = false; C.loading = false; C.clients = []; C.deals = []; C.levels = []; C.pays = []; C.allocs = []; C.newDeal = {}; }
   function save(p, msg, done) { return A().act(p, msg).then(function () { reload(); return A().refresh ? A().refresh() : null; }).then(done, done); }
 
   /* ------------------------------------------------------------ list */
@@ -204,16 +207,28 @@
       '<div class="acts">' + (ls.length < want ? '<button type="button" class="btn" data-act="cl_genlevels" data-id="' + d.id + '">Create ' + (ls.length ? "the missing levels" : "levels 1 to " + want) + "</button>" : "") +
       '<button type="button" class="btn sec" data-act="cl_addlevel" data-id="' + d.id + '">Add one more level</button></div></div>';
   }
+  /* tick the levels this payment paid for; each ticked level gets what it still owes, up to the payment */
+  function applyForm(p, ls, cur) {
+    var mine = {}; allocOf(p.id).forEach(function (a) { mine[a.level_id] = true; }); if (p.level_id) mine[p.level_id] = true;
+    var boxes = ls.map(function (l) {
+      var others = sumPays(C.pays.filter(function (x) { return x.level_id === l.id && x.id !== p.id; })) + sumPays((C.allocs || []).filter(function (a) { return a.level_id === l.id && a.payment_id !== p.id; })), price = Number(l.price) || 0, owes = Math.max(0, Math.round((price - others) * 100) / 100);
+      if (!price || owes <= 0) return "";
+      return '<label class="chk"><input type="checkbox" name="lv_' + l.id + '" value="1"' + (mine[l.id] ? " checked" : "") + "> Level " + l.number + " (" + E(LSTATUS[l.status] || l.status) + ") · owes " + E(money(owes, cur)) + "</label>";
+    }).join("");
+    return '<form data-form="cl_applypay" data-id="' + p.id + '" class="addbox"><p class="hint">Receipt ' + E(p.receipt_no || "") + " · " + E(money(p.amount, cur)) + ". Tick the levels this payment paid for. The receipt stays as it is; no new one is issued.</p>" + (boxes || '<p class="hint">Every priced level is already paid.</p>') +
+      '<div class="acts" style="margin-top:10px"><button class="btn" type="submit">Apply</button><button type="button" class="btn sec" data-act="fold" data-v="cl:ap:' + p.id + '">Close</button></div></form>';
+  }
   function paymentsBlock(d) {
-    var ps = paysOf(d.id), ls = levelsOf(d.id), got = sumPays(ps), tot = Number(d.total_price) || 0, loose = sumPays(ps.filter(function (p) { return !p.level_id; })), cur = d.currency;
+    var ps = paysOf(d.id), ls = levelsOf(d.id), got = sumPays(ps), tot = Number(d.total_price) || 0, loose = ps.reduce(function (t, p) { return t + unapplied(p); }, 0), cur = d.currency;
     var lvName = function (id) { var l = byId(ls, id); return l ? "Level " + l.number : "Whole deal"; };
     return '<div class="sec"><h3>Payments</h3><div class="sum" style="margin:0 0 10px"><div><span class="label">Agreed</span><b>' + (tot ? E(money(tot, cur)) : "—") + '</b></div><div><span class="label">Received</span><b>' + E(money(got, cur)) + '</b></div><div><span class="label">Still to pay</span><b>' + (tot ? E(money(Math.max(tot - got, 0), cur)) : "—") + "</b></div></div>" +
       (got > tot && tot ? '<p class="hint" style="color:var(--warn)">More has been received than the agreed total. Check the payments below.</p>' : "") +
-      (ls.length && loose > 0 ? '<p class="hint">' + E(money(loose, cur)) + " was paid without choosing a level (an advance). Pick a level next to it to count it toward that level.</p>" : "") +
+      (ls.length && loose > 0 ? '<p class="hint">' + E(money(loose, cur)) + " has been received but is not applied to a level yet (an advance). Use Apply to levels on the payment below, or press Mark paid on a level, to count it. No new receipt is needed.</p>" : "") +
       (ps.length ? '<div class="frows">' + ps.map(function (p) {
         return '<div class="frow"><span class="fn"><b>' + E(money(p.amount, cur)) + "</b><small>" + E(p.receipt_no || "") + " · " + E(day(p.paid_on)) + (p.method ? " · " + E(METHODS[p.method] || p.method) : "") + (p.reference ? " · " + E(p.reference) : "") + (p.note ? " · " + E(p.note) : "") + "</small></span>" +
-          (ls.length ? '<select aria-label="Counts toward" data-change="cl_paylvl" data-id="' + p.id + '"><option value="">Whole deal</option>' + ls.map(function (l) { return '<option value="' + l.id + '"' + (p.level_id === l.id ? " selected" : "") + ">Level " + l.number + "</option>"; }).join("") + "</select>" : pill(lvName(p.level_id))) +
-          '<button type="button" class="btn sec sm" data-act="openreceipt" data-id="' + p.id + '">Receipt</button><button type="button" class="btn danger sm" data-act="cl_delpay" data-id="' + p.id + '">Delete</button></div>';
+          (allocOf(p.id).length ? pill("Applied to " + allocOf(p.id).map(function (a) { var l = byId(ls, a.level_id); return l ? "Level " + l.number : "a level"; }).sort().join(", "), "ok") + (unapplied(p) > 0 ? pill(money(unapplied(p), cur) + " not applied", "warn") : "") : (ls.length ? '<select aria-label="Counts toward" data-change="cl_paylvl" data-id="' + p.id + '"><option value="">Whole deal</option>' + ls.map(function (l) { return '<option value="' + l.id + '"' + (p.level_id === l.id ? " selected" : "") + ">Level " + l.number + "</option>"; }).join("") + "</select>" : pill(lvName(p.level_id)))) +
+          (ls.length ? '<button type="button" class="btn sec sm" data-act="fold" data-v="cl:ap:' + p.id + '" aria-expanded="' + A().foldOpen("cl:ap:" + p.id) + '">Apply to levels</button>' : "") +
+          '<button type="button" class="btn sec sm" data-act="openreceipt" data-id="' + p.id + '">Receipt</button><button type="button" class="btn danger sm" data-act="cl_delpay" data-id="' + p.id + '">Delete</button></div>' + (ls.length && A().foldOpen("cl:ap:" + p.id) ? applyForm(p, ls, cur) : "");
       }).join("") + "</div>" : '<p class="hint">No payments recorded yet.</p>') +
       A().arrowRow("cl:pay:" + d.id, "<b>Record a payment</b>", '<form data-form="cl_addpay" data-id="' + d.id + '" class="addbox"><div class="fields">' +
         fld("pa" + d.id, "Amount (" + cur + ")", inp("pa" + d.id, "amount", "", "number", ' required min="0.01" step="0.01"')) + fld("pd" + d.id, "Paid on", inp("pd" + d.id, "paid_on", today(), "date", " required")) +
@@ -286,6 +301,8 @@
     if (a === "cl_paylevel") {
       var l = byId(C.levels, id), dl = byId(C.deals, l.deal_id), p = levelPaid(l), left = Math.round((p.price - p.got) * 100) / 100;
       if (left <= 0) { A().toast("This level is already paid.", true); return true; }
+      var adv = C.pays.filter(function (x) { return x.deal_id === dl.id && unapplied(x) >= left - 0.005; }).sort(function (a, b) { return a.paid_on < b.paid_on ? -1 : 1; })[0];
+      if (adv) { confirmThen("Apply " + money(left, dl.currency) + " of the payment received on " + day(adv.paid_on) + " (receipt " + adv.receipt_no + ") to Level " + l.number + "? No new receipt is issued.", "Apply", function () { save(sb.from("client_payment_levels").insert({ payment_id: adv.id, level_id: l.id, amount: left }), "Level " + l.number + " marked paid."); }); return true; }
       confirmThen("Record a payment of " + money(left, dl.currency) + " for Level " + l.number + " today?", "Record payment", function () { save(sb.from("client_payments").insert({ deal_id: dl.id, level_id: l.id, amount: left, paid_on: today() }), "Level " + l.number + " marked paid."); });
       return true;
     }
@@ -328,6 +345,17 @@
       if (d.status === "reviewed" && !d.delivered_on && !d.reviewed_on) { /* the database fills today's date */ }
       if (err.length) return fail(err), true;
       save(sb.from("client_levels").update({ name: nz(d.name), sessions_count: n, price: num(d.price), status: d.status, delivered_on: nz(d.delivered_on), reviewed_on: nz(d.reviewed_on), drive_url: nz(d.drive_url), notes: nz(d.notes), has_exam: !!d.has_exam }).eq("id", id), "Level saved.", done);
+      return true;
+    }
+    if (kind === "cl_applypay") {
+      var pay = byId(C.pays, id), levels = levelsOf(pay.deal_id), chosen = levels.filter(function (l) { return d["lv_" + l.id]; }), left2 = Number(pay.amount), rows = [];
+      chosen.forEach(function (l) {
+        var others = sumPays(C.pays.filter(function (x) { return x.level_id === l.id && x.id !== pay.id; })) + sumPays((C.allocs || []).filter(function (a) { return a.level_id === l.id && a.payment_id !== pay.id; })), owes = Math.max(0, Math.round(((Number(l.price) || 0) - others) * 100) / 100), amt2 = Math.min(owes, left2);
+        if (amt2 > 0) { rows.push({ payment_id: pay.id, level_id: l.id, amount: amt2 }); left2 = Math.round((left2 - amt2) * 100) / 100; }
+      });
+      var chain = sb.from("client_payment_levels").delete().eq("payment_id", pay.id).then(function (r) { if (r.error) return r; return pay.level_id ? sb.from("client_payments").update({ level_id: null }).eq("id", pay.id) : r; })
+        .then(function (r) { if (r.error || !rows.length) return r; return sb.from("client_payment_levels").insert(rows); });
+      save(chain, rows.length ? "Payment applied to " + rows.length + " level" + (rows.length > 1 ? "s" : "") + "." : "Payment not applied to any level.", done);
       return true;
     }
     if (kind === "cl_addpay") {
