@@ -92,6 +92,8 @@
     return new Date(iso).toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit", hour12: true, timeZone: tz || EG });
   }
   function fmtDay(iso) { return new Date(iso).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", timeZone: EG }); }
+  /* status text; a moved lesson says when it was moved to */
+  function lstat(l, tz) { return l.status === "moved" && l.moved_to ? "Moved to " + fmtDT(l.moved_to, tz) : (LSTATUS[l.status] || l.status); }
   function fmtTime(iso) { return new Date(iso).toLocaleTimeString("en-GB", { hour: "numeric", minute: "2-digit", hour12: true, timeZone: EG }); }
   function dayKey(iso) { return new Date(iso).toLocaleDateString("en-CA", { timeZone: EG }); }
   /* value for a datetime-local box, read as Egypt time */
@@ -705,7 +707,7 @@
     var up = d.upcoming.slice(0, 3).map(miniLesson).join("");
     var rec = d.past.slice(0, 3).map(function (l) {
       var cls = l.status === "completed" ? " ok" : (l.status === "no_show" || l.status === "late_cancel") ? " warn" : "";
-      return '<div class="mini"><span><b>' + esc(fmtDT(l.starts_at)) + '</b><br><span class="sub">' + esc(l.topic || "No topic recorded") + '</span></span><span class="pill' + cls + '">' + esc(LSTATUS[l.status] || l.status) + "</span></div>";
+      return '<div class="mini"><span><b>' + esc(fmtDT(l.starts_at)) + '</b><br><span class="sub">' + esc(l.topic || "No topic recorded") + '</span></span><span class="pills"><span class="pill' + cls + '">' + esc(lstat(l)) + '</span><button type="button" class="linkbtn" data-act="ptab" data-v="lessons">Change</button></span></div>';
     }).join("");
     var lessonsBox = '<div class="pcols"><div class="sec"><h3>Upcoming lessons</h3>' + (up || '<p class="hint">Nothing scheduled.</p>') + (d.upcoming.length > 3 ? '<button type="button" class="linkbtn" data-act="ptab" data-v="lessons">See all ' + d.upcoming.length + " lessons</button>" : "") + "</div>" +
       '<div class="sec"><h3>Recent lessons</h3>' + (rec || '<p class="hint">No lessons delivered yet.</p>') + (d.past.length > 3 ? '<button type="button" class="linkbtn" data-act="ptab" data-v="lessons">See all</button>' : "") + "</div></div>";
@@ -1074,9 +1076,11 @@
     var cl = S.academicReady && l.cur_lesson_id ? byId(S.cur_lessons, l.cur_lesson_id) : null;
     var plan = S.academicReady ? '<div class="f lr-plan"><label for="lc' + l.id + '">Lesson in the plan (fills the topic)</label><select id="lc' + l.id + '" data-change="lcur" data-id="' + l.id + '">' + curOptions(l.cur_lesson_id) + "</select></div>" : "";
     var head = '<div class="lr-h"><button type="button" class="lr-t" data-act="fold" data-v="l' + l.id + '" aria-expanded="' + open + '"><b>' + esc(fmtDT(l.starts_at)) + '</b><span class="sub">' + esc(l.topic || (cl ? cl.title : "No topic yet")) + " · " + l.duration_min + " min &middot; " + (open ? "close" : "edit") + '</span></button><span class="pills">' +
-      (passed ? '<span class="pill warn">Needs marking</span>' : '<span class="pill' + cls + '">' + esc(LSTATUS[l.status] || l.status) + "</span>") + (nf ? '<span class="pill">' + nf + (nf === 1 ? " file" : " files") + "</span>" : "") + "</span></div>";
-    var mark = passed ? '<div class="acts"><button type="button" class="btn sm" data-act="lmark" data-id="' + l.id + '" data-v="completed">Mark completed</button><button type="button" class="btn sec sm" data-act="lmark" data-id="' + l.id + '" data-v="no_show">No-show</button><button type="button" class="btn sec sm" data-act="lmark" data-id="' + l.id + '" data-v="moved">Moved</button></div>' : "";
-    var body = open ? '<div class="lr-b"><div class="f" style="max-width:260px"><label for="ls_' + l.id + '">Status</label><select id="ls_' + l.id + '" data-change="lstatus" data-id="' + l.id + '">' + opt(Object.keys(LSTATUS), l.status, LSTATUS) + "</select></div>" + lessonFiles(l) + (window.CLEAR_TC ? window.CLEAR_TC.lessonTeacherSelect(l) : "") +
+      (passed ? '<span class="pill warn">Needs marking</span>' : '<span class="pill' + cls + '">' + esc(lstat(l)) + "</span>") + (nf ? '<span class="pill">' + nf + (nf === 1 ? " file" : " files") + "</span>" : "") + "</span></div>";
+    var sel = '<select id="lq' + l.id + '" data-change="lstatus" data-id="' + l.id + '" aria-label="Status" style="width:auto">' + opt(Object.keys(LSTATUS), l.status, LSTATUS) + "</select>";
+    var mark = passed ? '<div class="acts"><button type="button" class="btn sm" data-act="lmark" data-id="' + l.id + '" data-v="completed">Mark completed</button><button type="button" class="btn sec sm" data-act="lmark" data-id="' + l.id + '" data-v="no_show">No-show</button><button type="button" class="btn sec sm" data-act="movedto" data-id="' + l.id + '">Moved</button></div>'
+      : '<div class="acts"><span class="hint">Status</span>' + sel + (l.status === "moved" ? '<button type="button" class="btn sec sm" data-act="movedto" data-id="' + l.id + '">' + (l.moved_to ? "Change the new time" : "Set the new time") + "</button>" : "") + "</div>";
+    var body = open ? '<div class="lr-b">' + lessonFiles(l) + (window.CLEAR_TC ? window.CLEAR_TC.lessonTeacherSelect(l) : "") +
       '<form data-form="savelesson" data-id="' + l.id + '"><div class="fields"><div class="f"><label for="lt' + l.id + '">Topic</label><input id="lt' + l.id + '" name="topic" value="' + esc(l.topic) + '"></div>' +
       '<div class="f"><label for="lm' + l.id + '">Meeting link</label><input id="lm' + l.id + '" name="meeting_url" type="url" value="' + esc(l.meeting_url) + '"></div>' +
       '<div class="f wide"><label for="lsu' + l.id + '">Note the student will see</label><textarea id="lsu' + l.id + '" name="summary">' + esc(l.summary) + "</textarea></div></div>" +
@@ -1769,7 +1773,7 @@
     var owes = !!s.payment_due || pkgs.some(function (p) { return (p.status === "pending" || p.status === "active") && !pkgIsPaid(p); });
     var lessonCard = function (l) {
       var url = safeUrl(l.meeting_url);
-      return '<div class="lgroup"><div class="card"><div class="l1"><span class="t">' + esc(fmtDT(l.starts_at, viewTz())) + (viewTz() !== EG ? "" : " Egypt time") + " · " + l.duration_min + ' min</span><span class="pill' + (l.status === "completed" ? " ok" : "") + '">' + esc(LSTATUS[l.status]) + "</span></div>" + lessonFiles(l) +
+      return '<div class="lgroup"><div class="card"><div class="l1"><span class="t">' + esc(fmtDT(l.starts_at, viewTz())) + (viewTz() !== EG ? "" : " Egypt time") + " · " + l.duration_min + ' min</span><span class="pill' + (l.status === "completed" ? " ok" : "") + '">' + esc(lstat(l, viewTz())) + "</span></div>" + lessonFiles(l) +
         (l.topic ? '<span class="hint">' + esc(l.topic) + "</span>" : "") + (l.summary ? "<p>" + clampText("ls" + l.id, l.summary, 200) + "</p>" : "") +
         (url && l.status === "scheduled" ? '<div class="acts"><a class="btn sm" href="' + esc(url) + '" target="_blank" rel="noopener">Join lesson</a></div>' : "") + "</div>" +
         (l.status === "completed" ? sessionLink(s, mats, sArg, l) : "") + "</div>";
@@ -2123,7 +2127,7 @@
   }
   function schedCard(l) {
     var cl = l.cur_lesson_id ? byId(S.cur_lessons, l.cur_lesson_id) : null;
-    return '<div class="card" style="margin-top:12px"><div class="l1"><span class="t">' + esc(fmtDT(l.starts_at)) + " · " + esc(studentName(l.student_id)) + '</span><span class="pills"><span class="pill ' + (l.status === "completed" ? "ok" : "") + '">' + esc(LSTATUS[l.status] || l.status) + "</span>" +
+    return '<div class="card" style="margin-top:12px"><div class="l1"><span class="t">' + esc(fmtDT(l.starts_at)) + " · " + esc(studentName(l.student_id)) + '</span><span class="pills"><span class="pill ' + (l.status === "completed" ? "ok" : "") + '">' + esc(lstat(l)) + "</span>" +
       (cl ? '<span class="pill ' + (cl.status === "ready" ? "ok" : "warn") + '">' + esc(CSTATUS[cl.status]) + "</span>" : '<span class="pill warn">No plan linked</span>') + "</span></div>" +
       '<div class="fields"><div class="f"><label for="sc_a' + l.id + '">Attendance</label><select id="sc_a' + l.id + '" data-change="attend" data-id="' + l.id + '">' + opt(Object.keys(LSTATUS), l.status, LSTATUS) + "</select></div>" +
       '<div class="f"><label for="sc_l' + l.id + '">Lesson in the plan</label><select id="sc_l' + l.id + '" data-change="lcur" data-id="' + l.id + '">' + curOptions(l.cur_lesson_id) + "</select></div>" +
@@ -2167,7 +2171,7 @@
     var past = schedFilter(S.lessons).filter(function (l) { return l.status !== "scheduled" || new Date(l.starts_at) < from; }).filter(function (l) { return !(l.status === "scheduled" && new Date(l.starts_at) >= from); }).sort(function (a, b) { return a.starts_at < b.starts_at ? 1 : -1; });
     var pastHtml = past.length ? '<div class="day" style="margin-top:22px">Previous lessons: did she attend?</div>' + past.map(function (l) {
       var cl = l.cur_lesson_id ? byId(S.cur_lessons, l.cur_lesson_id) : null, pending = l.status === "scheduled";
-      return '<div class="card" style="margin-bottom:8px"><div class="l1"><span class="t">' + esc(fmtDT(l.starts_at)) + " · " + esc(studentName(l.student_id)) + '</span><span class="pills"><span class="pill ' + (l.status === "completed" ? "ok" : pending ? "warn" : "") + '">' + (pending ? "Not marked yet" : l.status === "completed" ? "Attended" : esc(LSTATUS[l.status])) + "</span></span></div>" +
+      return '<div class="card" style="margin-bottom:8px"><div class="l1"><span class="t">' + esc(fmtDT(l.starts_at)) + " · " + esc(studentName(l.student_id)) + '</span><span class="pills"><span class="pill ' + (l.status === "completed" ? "ok" : pending ? "warn" : "") + '">' + (pending ? "Not marked yet" : l.status === "completed" ? "Attended" : esc(lstat(l))) + "</span></span></div>" +
         '<span class="hint">' + (cl ? "Plan: " + esc(lessonNo(cl) + ". " + cl.title) : "No plan lesson linked") + (l.topic ? " · " + esc(l.topic) : "") + "</span>" +
         '<div class="fields"><div class="f"><label for="at' + l.id + '">Attendance</label><select id="at' + l.id + '" data-change="attend" data-id="' + l.id + '">' + opt(Object.keys(LSTATUS), l.status, LSTATUS) + "</select></div>" +
         '<div class="f"><label for="lc' + l.id + '">Lesson in the plan</label><select id="lc' + l.id + '" data-change="lcur" data-id="' + l.id + '">' + curOptions(l.cur_lesson_id) + "</select></div></div></div>";
@@ -2812,11 +2816,52 @@
     }
     if (ch === "lstatus") {
       var id = t.getAttribute("data-id"), l = byId(S.lessons, id);
-      act(sb.from("lessons").update({ status: t.value }).eq("id", id).select("id"), "Lesson updated.").then(function (rows) {
+      if (t.value === "moved") { openMoved(id); return; }
+      act(sb.from("lessons").update({ status: t.value, moved_to: null }).eq("id", id).select("id"), "Lesson updated.").then(function (rows) {
         if (!rows || !rows.length) { toast("Nothing was saved. Refresh the page and sign in again; if it repeats, your account may not have admin rights.", true); return; }
         return maybeCompletePackage(l && l.package_id);
       }).then(refresh, refresh);
     }
+  }
+  /* Moved: record the date and time the class was moved to (optional) and, if wanted, schedule it there */
+  function openMoved(id) {
+    var l = byId(S.lessons, id); if (!l) return;
+    var d = document.createElement("dialog");
+    d.style.cssText = "border:1px solid var(--line-strong);border-radius:14px;padding:22px;max-width:480px;width:calc(100% - 32px);background:var(--surface);color:var(--ink)";
+    d.innerHTML = '<div style="display:grid;gap:12px"><h3 style="margin:0">Class moved</h3><p class="hint" style="margin:0">' + esc(studentName(l.student_id)) + " · " + esc(fmtDT(l.starts_at)) + ' Egypt time</p>' +
+      '<div class="f"><label for="mvwhen">Moved to (Egypt time)</label><input id="mvwhen" type="datetime-local" value="' + (l.moved_to ? localInputValue(new Date(l.moved_to)) : "") + '"></div>' +
+      '<label class="hint" style="display:flex;gap:8px;align-items:flex-start"><input id="mvadd" type="checkbox" style="margin-top:3px"><span>Also schedule the lesson at this time (same package, topic and length)</span></label>' +
+      '<div class="acts"><button type="button" class="btn" data-v="go">Save</button><button type="button" class="btn sec" data-v="nt">Moved, time not known yet</button><button type="button" class="btn sec" data-v="x">Cancel</button></div></div>';
+    document.body.appendChild(d);
+    var inp = d.querySelector("#mvwhen"), chk = d.querySelector("#mvadd");
+    function close() { d.close && d.close(); d.remove(); }
+    function clash() {
+      var wp = String(inp.value || "").split("T"); if (wp.length !== 2) return false;
+      var ms = zonedToMs(wp[0], wp[1], EG);
+      return S.lessons.some(function (x) { return x.student_id === l.student_id && x.id !== l.id && x.status === "scheduled" && Math.abs(new Date(x.starts_at).getTime() - ms) < 60000; });
+    }
+    inp.addEventListener("input", function () { chk.checked = !!inp.value && !clash(); chk.disabled = !inp.value; });
+    chk.disabled = !inp.value;
+    d.addEventListener("click", function (e) {
+      var b = e.target.closest("button[data-v]"); if (!b) return; var v = b.getAttribute("data-v");
+      if (v === "x") { close(); render(); return; }
+      var when = null;
+      if (v === "go") {
+        var wp = String(inp.value || "").split("T"); when = new Date(wp.length === 2 ? zonedToMs(wp[0], wp[1], EG) : NaN);
+        if (isNaN(when.getTime())) { toast("Choose the date and time it was moved to.", true); return; }
+      }
+      b.disabled = true;
+      var add = v === "go" && chk.checked && !clash();
+      Promise.resolve(sb.from("lessons").update({ status: "moved", moved_to: when ? when.toISOString() : null }).eq("id", l.id).select("id")).then(function (r) {
+        if (r.error || !r.data || !r.data.length) throw new Error(r.error ? r.error.message : "Nothing was saved. Refresh and sign in again.");
+        if (!add) return null;
+        return sb.from("lessons").insert({ student_id: l.student_id, package_id: l.package_id, starts_at: when.toISOString(), duration_min: l.duration_min, topic: l.topic, cur_lesson_id: l.cur_lesson_id, teacher_id: l.teacher_id }).then(function (r2) { if (r2.error) throw new Error(r2.error.message); });
+      }).then(function () { close(); toast(add ? "Saved, and the lesson is scheduled at the new time." : when ? "Saved: moved to " + fmtDT(when.toISOString()) + "." : "Saved as moved."); return refresh(); })
+        .catch(function (er) { b.disabled = false; toast(er.message || "Could not save.", true); });
+    });
+    d.addEventListener("cancel", function () { d.remove(); render(); });
+    if (d.showModal) d.showModal(); else d.setAttribute("open", "");
+    setTimeout(function () { inp.focus(); }, 50);
   }
   function maybeCompletePackage(pkgId) {
     if (!pkgId) return Promise.resolve();
@@ -2838,9 +2883,10 @@
     if (window.CLEAR_CL && window.CLEAR_CL.click(a, id, v, b)) return;
     if (window.CLEAR_SL && window.CLEAR_SL.click(a, id, v, b)) return;
     if (academicClick(a, id, v)) return;
+    if (a === "movedto") { openMoved(id); return; }
     if (a === "lmark") {
       var ll = byId(S.lessons, id);
-      act(sb.from("lessons").update({ status: v }).eq("id", id).select("id"), "Lesson updated.").then(function (rows) {
+      act(sb.from("lessons").update({ status: v, moved_to: null }).eq("id", id).select("id"), "Lesson updated.").then(function (rows) {
         if (!rows || !rows.length) { toast("Nothing was saved. Refresh and sign in again.", true); return; }
         return maybeCompletePackage(ll && ll.package_id);
       }).then(refresh, refresh);
