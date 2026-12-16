@@ -2830,7 +2830,7 @@
     d.style.cssText = "border:1px solid var(--line-strong);border-radius:14px;padding:22px;max-width:480px;width:calc(100% - 32px);background:var(--surface);color:var(--ink)";
     d.innerHTML = '<div style="display:grid;gap:12px"><h3 style="margin:0">Class moved</h3><p class="hint" style="margin:0">' + esc(studentName(l.student_id)) + " · " + esc(fmtDT(l.starts_at)) + ' Egypt time</p>' +
       '<div class="f"><label for="mvwhen">Moved to (Egypt time)</label><input id="mvwhen" type="datetime-local" value="' + (l.moved_to ? localInputValue(new Date(l.moved_to)) : "") + '"></div>' +
-      '<label class="hint" style="display:flex;gap:8px;align-items:flex-start"><input id="mvadd" type="checkbox" style="margin-top:3px"><span>Also schedule the lesson at this time (same package, topic and length)</span></label>' +
+      '<label class="hint" style="display:flex;gap:8px;align-items:flex-start"><input id="mvadd" type="checkbox" style="margin-top:3px;width:auto;flex:none"><span>Also schedule the lesson at this time (same package, topic and length)</span></label>' +
       '<div class="acts"><button type="button" class="btn" data-v="go">Save</button><button type="button" class="btn sec" data-v="nt">Moved, time not known yet</button><button type="button" class="btn sec" data-v="x">Cancel</button></div></div>';
     document.body.appendChild(d);
     var inp = d.querySelector("#mvwhen"), chk = d.querySelector("#mvadd");
