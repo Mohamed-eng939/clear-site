@@ -361,6 +361,7 @@ input[type="file"]::file-selector-button{background:var(--soft);color:var(--ink)
 .pane{min-width:0;max-width:1280px;padding:0 24px 56px}
 .top.pagebar{display:flex;align-items:center;gap:14px;flex-wrap:wrap;justify-content:flex-start;padding:16px 0 14px;margin-bottom:6px;min-height:76px}
 .ptitle{font:700 22px/1.2 var(--display);margin:0;margin-right:auto}
+.homebtn{display:inline-flex;align-items:center;justify-content:center;padding:6px 9px;min-height:34px;text-decoration:none}
 .toolbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;flex:1 1 440px;justify-content:flex-end}
 .toolbar input[type=search]{flex:1 1 220px;min-width:160px;max-width:380px}
 .toolbar select{width:auto;max-width:220px}
