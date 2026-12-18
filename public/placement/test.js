@@ -122,8 +122,8 @@
       en: '<div class="label">Section {n} of {total}</div><h2>Listening</h2><p>Press <b>Play</b> to hear a short recording. You can play it <b>{plays} times</b>. Then answer the three questions.</p><p>Use headphones if you can. The timer starts when the page opens, so press Play straight away.</p><p>If you feel stuck, press <b>I\'m stuck</b> at the bottom to end this section.</p>',
       ar: '<div class="label">القسم {n} من {total}</div><h2>الاستماع</h2><p>اضغط <b>تشغيل</b> لتسمع تسجيلًا قصيرًا. يمكنك تشغيله <b>{plays} مرات</b> فقط. ثم أجب عن الأسئلة الثلاثة.</p><p>يُفضَّل استخدام سماعات. يبدأ المؤقّت عند ظهور الصفحة، فاضغط «تشغيل» فورًا.</p><p>إذا شعرت أنك عالق فاضغط <b>أنا عالق</b> في الأسفل لإنهاء هذا القسم.</p>' },
     speaking: {
-      en: '<div class="label">Section {n} of {total}</div><h2>Speaking</h2><p>You will see {count} short tasks. For each one you get a few seconds to think, then <b>recording starts automatically</b>.</p><p>Speak naturally. Press <b>Finish</b> when you are done. A teacher will listen to your answers.</p><p>Your voice is always recorded. The camera is your choice.</p>',
-      ar: '<div class="label">القسم {n} من {total}</div><h2>التحدّث</h2><p>ستظهر لك {count} مهام قصيرة. لكل مهمة بضع ثوانٍ للتفكير ثم <b>يبدأ التسجيل تلقائيًا</b>.</p><p>تحدّث بشكل طبيعي واضغط <b>إنهاء</b> عندما تنتهي. سيستمع معلّم إلى إجاباتك.</p><p>الصوت يُسجَّل دائمًا، أما الكاميرا فهي اختيارك.</p>' }
+      en: '<div class="label">Section {n} of {total}</div><h2>Speaking</h2><p>You will see {count} short tasks. For each one you get a few seconds to think, then <b>recording starts automatically</b>.</p><p>Speak naturally. Press <b>Finish</b> when you are done. You can record each answer again once. A teacher will listen to your answers.</p><p>Your voice is always recorded. The camera is your choice.</p>',
+      ar: '<div class="label">القسم {n} من {total}</div><h2>التحدّث</h2><p>ستظهر لك {count} مهام قصيرة. لكل مهمة بضع ثوانٍ للتفكير ثم <b>يبدأ التسجيل تلقائيًا</b>.</p><p>تحدّث بشكل طبيعي واضغط <b>إنهاء</b> عندما تنتهي. يمكنك إعادة تسجيل كل إجابة مرة واحدة. سيستمع معلّم إلى إجاباتك.</p><p>الصوت يُسجَّل دائمًا، أما الكاميرا فهي اختيارك.</p>' }
   };
 
   /* ---------- start: find the attempt ---------- */
@@ -395,37 +395,52 @@
   }
   function recordPrompt(p, n, total) {
     return new Promise(function (resolve) {
-      var prep = (p.prep_seconds || 10) * 1000, maxMs = (p.max_seconds || 60) * 1000;
-      screen('<div class="card"><div class="label">Task ' + n + ' of ' + total + ' · المهمة ' + n + ' من ' + total + '</div><p class="stem" id="ptxt">' + esc(p.text) + '</p>' +
-        '<p id="phase" class="muted">Get ready. Recording starts automatically. · استعد. يبدأ التسجيل تلقائيًا.</p><div class="bar"><i id="lvl"></i></div><div style="height:16px"></div>' +
-        (S.camera ? '<video id="prev" class="prev" playsinline muted></video>' : '') +
-        '<div class="row end"><span class="rec" id="recTag" hidden><i></i>Recording · يسجّل</span><button class="btn" id="fin" type="button" disabled>Finish · إنهاء</button></div></div>');
-      meter($("#lvl"));
-      if (S.camera) { var v = $("#prev"); v.srcObject = S.stream; v.play().catch(function () {}); }
-      var t0 = performance.now(), mime = pickMime(S.camera), recorder = null, chunks = [], recStart = 0, stopped = false;
+      var prep = (p.prep_seconds || 10) * 1000, maxS = (p.max_seconds || 60), maxMs = maxS * 1000, aim = Math.round(maxS / 2);
+      var mime = pickMime(S.camera), recorder = null, chunks = [], recStart = 0, stopped = false, t0 = 0, dur = 0, redone = false, reviewing = false;
       if (!window.MediaRecorder) { return fail("Your browser cannot record. Press I need help. · متصفحك لا يدعم التسجيل. اضغط «أحتاج مساعدة»."); }
-      setTimer(function () { return recorder ? (recStart + maxMs - performance.now()) : (t0 + prep - performance.now()); });
-      S.onTick = function () {
-        var now = performance.now();
-        if (!recorder && now >= t0 + prep) start();
-        else if (recorder && !stopped && now >= recStart + maxMs) stop();
-      };
+      S.rec = { active: function () { return !!recorder; }, stop: function () { if (reviewing) { reviewing = false; return upload(); } stop(); } };
+      take();
+      function take() {
+        recorder = null; chunks = []; recStart = 0; stopped = false; reviewing = false; t0 = performance.now();
+        screen('<div class="card"><div class="label">Task ' + n + ' of ' + total + ' · المهمة ' + n + ' من ' + total + (redone ? ' · Second try · المحاولة الثانية' : '') + '</div><p class="stem" id="ptxt">' + esc(p.text) + '</p>' +
+          '<p class="muted">Answer in English and try to speak for about <b>' + aim + ' seconds</b> (up to ' + maxS + '). If you are not sure, say what you can.<br><span class="ar" dir="rtl">أجب بالإنجليزية وحاول أن تتحدث حوالي <b>' + aim + ' ثانية</b> (والحد الأقصى ' + maxS + '). إن لم تكن متأكدًا فقل ما تستطيع.</span></p>' +
+          '<p id="phase" class="muted">Get ready. Recording starts automatically. · استعد. يبدأ التسجيل تلقائيًا.</p><div class="bar"><i id="lvl"></i></div><div style="height:16px"></div>' +
+          (S.camera ? '<video id="prev" class="prev" playsinline muted></video>' : '') +
+          '<div class="row end"><span class="rec" id="recTag" hidden><i></i>Recording · يسجّل</span><button class="btn" id="fin" type="button" disabled>Finish · إنهاء</button></div></div>');
+        meter($("#lvl"));
+        if (S.camera) { var v = $("#prev"); v.srcObject = S.stream; v.play().catch(function () {}); }
+        $("#fin").addEventListener("click", stop);
+        setTimer(function () { return recorder ? (recStart + maxMs - performance.now()) : (t0 + prep - performance.now()); });
+        S.onTick = function () {
+          var now = performance.now();
+          if (!recorder && now >= t0 + prep) start();
+          else if (recorder && !stopped && now >= recStart + maxMs) stop();
+        };
+      }
       function start() {
         try { recorder = mime ? new MediaRecorder(S.stream, { mimeType: mime, audioBitsPerSecond: 64000, videoBitsPerSecond: 500000 }) : new MediaRecorder(S.stream); }
         catch (e) { return fail("Recording could not start. Press I need help. · تعذّر بدء التسجيل."); }
         recorder.ondataavailable = function (e) { if (e.data && e.data.size) chunks.push(e.data); };
-        recorder.onstop = upload;
+        recorder.onstop = review;
         recStart = performance.now(); recorder.start(1000);
         $("#phase").textContent = "Speak now. · تحدّث الآن."; $("#recTag").hidden = false; $("#fin").disabled = false;
       }
-      function stop() { if (stopped) return; stopped = true; stopTimer(); try { recorder.stop(); } catch (e) { upload(); } }
-      S.rec = { active: function () { return !!recorder; }, stop: stop };
-      $("#fin").addEventListener("click", stop);
+      function stop() { if (stopped) return; stopped = true; stopTimer(); dur = Math.round(performance.now() - recStart); try { recorder.stop(); } catch (e) { upload(); } }
+      // after each answer: keep it, or record it again once
+      function review() {
+        stopTimer();
+        if (redone || S.finishing) return upload();
+        reviewing = true;
+        screen('<div class="card">' + bi('<p><b>Your answer is recorded.</b> You can keep it, or record this task again once.</p>', '<p><b>تم تسجيل إجابتك.</b> يمكنك حفظها، أو إعادة تسجيل هذه المهمة مرة واحدة.</p>') +
+          '<div class="row end"><button class="btn secondary" id="again" type="button">Record again · سجّل مرة أخرى</button><button class="btn" id="keep" type="button">Save and continue · حفظ ومتابعة</button></div></div>');
+        $("#keep").addEventListener("click", function () { if (!reviewing) return; reviewing = false; upload(); });
+        $("#again").addEventListener("click", function () { if (!reviewing) return; redone = true; log("resume", { detail: "rerecord slot " + p.slot }); take(); });
+      }
       function fail(m) { stopTimer(); screen('<div class="card"><p>' + esc(m) + '</p></div>'); }
       async function upload() {
         stopTimer();
         var type = (recorder && recorder.mimeType || mime || "audio/webm").split(";")[0];
-        var blob = new Blob(chunks, { type: type }), dur = Math.round(performance.now() - recStart);
+        var blob = new Blob(chunks, { type: type });
         var ext = type.indexOf("mp4") >= 0 ? "mp4" : type.indexOf("ogg") >= 0 ? "ogg" : "webm";
         var path = S.token + "/" + p.slot + "-" + Date.now() + "." + ext;
         for (;;) {

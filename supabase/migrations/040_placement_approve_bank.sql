@@ -17,3 +17,6 @@ update public.placement_items i  set status = 'approved', updated_at = now()
 
 update public.placement_prompts  set status = 'approved', updated_at = now()
   where status = 'draft';
+
+-- more time to read each speaking task before recording starts (was 10 seconds)
+update public.placement_prompts set prep_seconds = 15, updated_at = now() where prep_seconds < 15;
