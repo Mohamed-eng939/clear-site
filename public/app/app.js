@@ -402,7 +402,7 @@
     }
     if (current === "academic" && S.academicReady) { var at = !r.a || r.a === "lesson" ? "plan" : r.a; return map(acTabs(), "actab", function (v) { return v === at; }); }
     if (current === "payments" && r.name === "payments") { var pt = UI.payTab || "ledger"; return map([["ledger", "Payments"], ["prices", "Price list and message"]], "paytab", function (v) { return v === pt; }); }
-    if (current === "assessments" && window.CLEAR_AX) { var axa = r.a === "attempt" ? "review" : (r.a || ""); return map(window.CLEAR_AX.subTabs(), "axgo", function (v) { return v === axa; }); }
+    if (current === "assessments" && window.CLEAR_AX) { var axa = r.a === "attempt" ? "review" : (r.a === "mockreview" ? "mock" : (r.a || "")); return map(window.CLEAR_AX.subTabs(), "axgo", function (v) { return v === axa; }); }
     if (current === "placement") {
       var m = /Help inbox \((\d+)\)/.exec(inner || ""), pa = r.a || "";
       return map([["", "Pipeline"], ["bank", "Question bank"], ["help", "Help inbox" + (m ? " (" + m[1] + ")" : "")], ["settings", "Settings and preview"]], "plgo", function (v) { return v === pa; });
@@ -500,7 +500,7 @@
   function shell(inner, current) {
     var admin = me.role === "admin", r = route();
     var nav = admin
-      ? [["today", "Today"], ["students", "Students"], ["teachers", "Staff" + (window.CLEAR_TC && window.CLEAR_TC.badge() ? " (" + window.CLEAR_TC.badge() + ")" : "")], ["clients", "Clients"], ["lessons", "Lessons"], ["academic", "Clear Academic"], ["placement", "Placement"], ["assessments", "Assessment Hub"], ["mocktests", "Mock tests"], ["payments", "Payments"], ["account", "Account"]]
+      ? [["today", "Today"], ["students", "Students"], ["teachers", "Staff" + (window.CLEAR_TC && window.CLEAR_TC.badge() ? " (" + window.CLEAR_TC.badge() + ")" : "")], ["clients", "Clients"], ["lessons", "Lessons"], ["academic", "Clear Academic"], ["placement", "Placement"], ["assessments", "Assessment Hub"], ["payments", "Payments"], ["account", "Account"]]
       : me.role === "teacher" ? [["me", "My teaching"]] : [["me", "My learning"]];
     var subs = subsFor(current, r, inner), title = "";
     var navHtml = nav.map(function (n) {
@@ -539,7 +539,7 @@
     else if (r.name === "mock" && window.CLEAR_MK) html = shell(window.CLEAR_MK.view(r.a), "students");
     else if (r.name === "placement" && window.CLEAR_PL) html = shell(window.CLEAR_PL.view(r), "placement");
     else if (r.name === "assessments" && window.CLEAR_AX) html = shell(window.CLEAR_AX.view(r), "assessments");
-    else if (r.name === "mocktests" && window.CLEAR_MTA) html = shell(window.CLEAR_MTA.view(r), "mocktests");
+    else if (r.name === "mocktests") { html = ""; location.replace("#/assessments/mock"); }
     else if (r.name === "payments") html = shell(viewPayments(), "payments");
     else if (r.name === "account") html = shell(viewAccount(), "account");
     else if (r.name === "receipt" && r.a) html = shell(viewReceipt(r.a), "payments");

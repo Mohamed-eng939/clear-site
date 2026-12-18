@@ -1,6 +1,6 @@
 /* CLEAR app: full mock tests, teacher side. Open a test for a student, try it yourself, read the results.
    Listening and Reading are marked here from the key (the key is readable only by the teacher); Writing and Speaking are marked together
-   with the student, so this screen shows the texts and the recordings and keeps notes. Route: #/mocktests. Plugs in through window.CLEAR_MTA. */
+   with the student, so this screen shows the texts and the recordings and keeps notes. Lives inside the Assessment Hub (tab "IELTS mock test"): #/assessments/mock and #/assessments/mockreview/<id>. Plugs in through window.CLEAR_MTA. */
 (function () {
   "use strict";
   var T = { loaded: false, loading: false, tests: [], access: [], atts: [], revs: [], d: null, dl: false, n: {} };
@@ -45,8 +45,8 @@
       return '<div class="panel"><div class="l1"><h2 style="margin:0">' + E(t.title) + '</h2><span class="pill ' + (t.status === "live" ? "ok" : "warn") + '">' + (t.status === "live" ? "Live" : "Draft") + "</span></div>" +
         '<p class="hint">Listening recording: ' + (t.audio_secs ? mmss(t.audio_secs) : "not loaded") + " + 2 minutes to check. Reading 60 minutes. Writing 60 minutes. Speaking about 14 minutes.</p>" +
         '<div class="acts">' + (t.status !== "live" ? '<button type="button" class="btn" data-act="mtadlive" data-id="' + t.id + '">Set live</button>' : '<button type="button" class="btn sec" data-act="mtadtry" data-id="' + t.id + '">Take it yourself (test attempt)</button>') + "</div>" +
-        (t.status === "live" ? '<h3 style="margin:18px 0 6px">Open it for a student</h3><div class="acts" style="align-items:flex-end"><div class="f"><label for="mtas' + t.id + '">Student</label><select id="mtas' + t.id + '">' + opts + '</select></div><div class="f"><label for="mtad' + t.id + '">Open for (days)</label><input id="mtad' + t.id + '" type="number" min="1" max="60" value="3" style="width:90px"></div><button type="button" class="btn" data-act="mtadopen" data-id="' + t.id + '">Open it</button></div>' : "") +
-        (acc.length ? '<h3 style="margin:18px 0 6px">Open now</h3><div class="cards">' + acc.map(function (x) { return '<div class="card"><div class="l1"><span class="t">' + E(name(x.student_id)) + '</span><span class="pill ok">' + (x.attempt_id ? "Started" : "Not started") + '</span></div><span class="hint">Open until ' + E(dt(x.expires_at)) + '</span><div class="acts"><button type="button" class="btn sec sm" data-act="mtadclose" data-id="' + x.id + '">Close it</button></div></div>'; }).join("") + "</div>" : "") +
+        (t.status === "live" ? '<h3 style="margin:18px 0 6px">Unlock for a student</h3><div class="acts" style="align-items:flex-end"><div class="f"><label for="mtas' + t.id + '">Student</label><select id="mtas' + t.id + '">' + opts + '</select></div><div class="f"><label for="mtad' + t.id + '">Open for (days)</label><input id="mtad' + t.id + '" type="number" min="1" max="60" value="7" style="width:90px"></div><button type="button" class="btn" data-act="mtadopen" data-id="' + t.id + '">Unlock the exam</button></div><p class="hint">The student sees a Start button in her Exams tab until the unlock expires or you lock it again. Listening and Reading are marked automatically; Writing and Speaking wait for you.</p>' : "") +
+        (acc.length ? '<h3 style="margin:18px 0 6px">Unlocked now</h3><div class="cards">' + acc.map(function (x) { return '<div class="card"><div class="l1"><span class="t">' + E(name(x.student_id)) + '</span><span class="pill ok">' + (x.attempt_id ? "Started" : "Not started") + '</span></div><span class="hint">Until ' + E(dt(x.expires_at)) + '</span><div class="acts"><button type="button" class="btn sec sm" data-act="mtadclose" data-id="' + x.id + '">Lock again</button></div></div>'; }).join("") + "</div>" : "") +
         (atts.length ? '<h3 style="margin:18px 0 6px">Attempts</h3><div class="cards">' + atts.map(function (x) {
           var rv = T.revs.some(function (y) { return y.attempt_id === x.id; });
           return '<div class="card"><div class="l1"><span class="t">' + E(name(x.student_id)) + '</span><span class="pill ' + (x.stage === "done" ? "ok" : "warn") + '">' + (x.stage === "done" ? "Finished" : "In progress: " + x.stage) + '</span></div><span class="hint">' + E(dt(x.created_at)) + (rv ? " · notes saved" : "") + '</span><div class="acts"><button type="button" class="btn sm" data-act="mtadview" data-id="' + x.id + '">' + (x.stage === "done" ? "Review" : "Look") + "</button>" + (x.stage !== "done" && x.is_test ? '<button type="button" class="btn sec sm" data-act="mtadcont" data-id="' + x.id + '">Continue</button>' : "") + "</div></div>";
@@ -59,7 +59,7 @@
     var d = T.d;
     if (!d || d.id !== id) { if (!T.dl) loadDetail(id); return '<p class="hint" style="padding:30px 0">Loading the attempt…</p>'; }
     var at = d.att, t = d.test, key = d.key || {}, rv = d.rev || { overrides: {}, writing: {}, speaking: {}, comments: "" };
-    var h = '<div class="panel"><div class="acts noprint"><button type="button" class="btn sec sm back" data-act="mtadback">&larr; All attempts</button></div><h2 style="margin:6px 0">' + E(name(at.student_id)) + " · " + E(t.title) + "</h2>";
+    var h = '<div class="panel"><div class="acts noprint"><button type="button" class="btn sec sm back" data-act="mtadback">&larr; Back to the IELTS mock test</button></div><h2 style="margin:6px 0">' + E(name(at.student_id)) + " · " + E(t.title) + "</h2>";
     h += '<p class="hint">Started ' + E(dt(at.created_at)) + " · " + (at.stage === "done" ? "Finished" : "Still in progress (" + at.stage + ")") + (d.hidden ? " · left the page " + d.hidden + " time" + (d.hidden > 1 ? "s" : "") : "") + "</p>";
     // clocks
     var lim = { listening: (t.audio_secs ? Math.ceil(t.audio_secs) : 0) + 120, reading: 3600, writing: 3600 };
@@ -130,18 +130,18 @@
   function click(a, id, v) {
     if (a.indexOf("mtad") !== 0) return false;
     var api = A(), sb = api.sb;
-    if (a === "mtadback") { T.d = null; location.hash = "#/mocktests"; return true; }
-    if (a === "mtadview") { T.d = null; location.hash = "#/mocktests/review/" + id; return true; }
+    if (a === "mtadback") { T.d = null; location.hash = "#/assessments/mock"; return true; }
+    if (a === "mtadview") { T.d = null; location.hash = "#/assessments/mockreview/" + id; return true; }
     if (a === "mtadlive") { api.ask("Set this test live? Students can be given access once it is live.", "Set live").then(function (ok) { if (ok) api.act(sb.from("mt_tests").update({ status: "live" }).eq("id", id), "It is live.").then(reload); }); return true; }
     if (a === "mtadtry") { api.act(sb.rpc("mt_start_test", { p_test: id, p_agent: navigator.userAgent }), "").then(function (aid) { if (aid) location.hash = "#/mt/" + aid; }); return true; }
     if (a === "mtadcont") { location.hash = "#/mt/" + id; return true; }
     if (a === "mtadopen") {
-      var sid = (document.getElementById("mtas" + id) || {}).value, days = Number((document.getElementById("mtad" + id) || {}).value) || 3;
+      var sid = (document.getElementById("mtas" + id) || {}).value, days = Number((document.getElementById("mtad" + id) || {}).value) || 7;
       if (!sid) { api.toast("Choose a student first.", true); return true; }
-      api.ask("Open this full mock test for " + name(sid) + " for " + days + (days === 1 ? " day" : " days") + "? She will see it in her Exams tab.", "Open it").then(function (ok) { if (ok) api.act(sb.rpc("mt_open", { p_test: id, p_student: sid, p_days: days, p_note: null }), "Opened for " + name(sid) + ".").then(reload); });
+      api.ask("Unlock the IELTS mock test for " + name(sid) + " for " + days + (days === 1 ? " day" : " days") + "? The student will see it in the Exams tab.", "Unlock it").then(function (ok) { if (ok) api.act(sb.rpc("mt_open", { p_test: id, p_student: sid, p_days: days, p_note: null }), "Unlocked for " + name(sid) + ".").then(reload); });
       return true;
     }
-    if (a === "mtadclose") { api.ask("Close this access? The student will no longer see the test.", "Close it").then(function (ok) { if (ok) api.act(sb.rpc("mt_close", { p_access: id }), "Closed.").then(reload); }); return true; }
+    if (a === "mtadclose") { api.ask("Lock this exam again? The student will no longer see it.", "Lock it").then(function (ok) { if (ok) api.act(sb.rpc("mt_close", { p_access: id }), "Locked again.").then(reload); }); return true; }
     if (a === "mtadsave") { save(id); return true; }
     return false;
   }

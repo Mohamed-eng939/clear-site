@@ -77,7 +77,7 @@
     M.sub = "starting"; paint();
     rpc("mt_begin", { p_access: M.access, p_agent: navigator.userAgent }).then(function (id) { M.attId = id; location.hash = "#/mt/" + id; }, function (e) { M.sub = ""; M.err = e.message; paint(); });
   }
-  function leave() { var test = M.st && M.st.is_test; teardown(); M.key = null; M.my = null; location.hash = test ? "#/mocktests" : (A().role() === "admin" ? "#/mocktests" : "#/me"); }
+  function leave() { var test = M.st && M.st.is_test; teardown(); M.key = null; M.my = null; location.hash = test ? "#/assessments/mock" : (A().role() === "admin" ? "#/assessments/mock" : "#/me"); }
   function teardown() {
     stopClock(); stopAudio(); releaseStream(); listen(false);
     M.ans = {}; M.wr = {}; M.dirty = {}; M.wdirty = {}; M.fired = {}; M.ap = -1; M.u = 0; M.task = 1; M.sp = null; M.audioOn = false; M.audioUrl = ""; M.curSec = null; M.audio = null;

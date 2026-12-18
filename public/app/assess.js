@@ -84,7 +84,7 @@
   }
 
   /* ------------------------------------------------------------ shell */
-  var TABS = [["", "Overview"], ["review", "To review"], ["results", "Results"], ["bank", "Bank and settings"]];
+  var TABS = [["", "Overview"], ["review", "To review"], ["results", "Results"], ["bank", "Bank and settings"], ["mock", "IELTS mock test"]];
   function subTabs() { return TABS; }
   function tabsBar(cur, review) {
     return '<div class="tabs noprint" role="group" aria-label="Assessment sections" style="margin:18px 0 6px">' + TABS.map(function (t) {
@@ -96,6 +96,7 @@
     if (!X.loaded) { load(); return '<p class="hint" style="padding:30px 0">Loading the Assessment Hub…</p>'; }
     var a = r.a || "";
     if (a === "attempt") return viewAttempt(r.b);
+    if ((a === "mock" || a === "mockreview") && window.CLEAR_MTA) return tabsBar("mock", toReview().length) + window.CLEAR_MTA.view(a === "mock" ? { a: "" } : { a: "review", b: r.b });
     var rv = toReview().length, body;
     if (a === "review") body = viewReview(); else if (a === "results") body = viewResults(); else if (a === "bank") body = viewBank(); else body = viewOverview();
     return tabsBar(a, rv) + body;
