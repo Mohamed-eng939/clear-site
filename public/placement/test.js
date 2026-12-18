@@ -5,7 +5,6 @@
   "use strict";
   var cfg = window.CLEAR_CONFIG;
   var sb = window.supabase.createClient(cfg.url, cfg.key, { auth: { persistSession: false, autoRefreshToken: false } });
-  var WA = "201120223509";
   var KEY = "clear_pl_token";
   var app = document.getElementById("app");
   var timerEl = document.getElementById("timer");
@@ -73,6 +72,7 @@
   ["copy", "cut", "paste", "contextmenu", "dragstart"].forEach(function (k) {
     document.addEventListener(k, function (e) {
       if (!activeTest()) return;
+      if (e.target && e.target.closest && e.target.closest("dialog")) return;   // the help message box is not part of the test
       e.preventDefault(); log(k === "contextmenu" ? "context_menu" : (k === "paste" ? "paste" : "copy"));
     });
   });
@@ -108,7 +108,7 @@
   }
   function bi(en, ar) { return '<div class="bi"><div>' + en + '</div><div class="ar" dir="rtl" lang="ar">' + ar + '</div></div>'; }
   function screen(html) { app.innerHTML = html; window.scrollTo(0, 0); }
-  function dockOn(stuck) { dock.hidden = false; $("#stuckBtn").hidden = !stuck; }
+  function dockOn(stuck) { dock.hidden = false; $("#stuckBtn").hidden = !stuck; $("#finishBtn").hidden = !(activeTest() && !S.finishing); }
 
   /* ---------- text (English + Arabic) ---------- */
   var T = {
@@ -146,8 +146,8 @@
       var msg = e && e.message || "";
       var already = /already_done/.test(msg), notallowed = /not_allowed/.test(msg);
       screen('<div class="card">' + bi(
-        already ? '<h2>You have already taken the test</h2><p>Your teacher is reviewing it. We will send your result on WhatsApp.</p>' : notallowed ? '<h2>We could not start your test</h2><p>Please contact us on WhatsApp and we will help.</p>' : '<h2>We could not connect</h2><p>Please check your internet and refresh this page. Your answers are saved.</p>',
-        already ? '<h2>لقد أجريت الاختبار من قبل</h2><p>معلّمك يراجعه الآن وسنرسل لك النتيجة على واتساب.</p>' : notallowed ? '<h2>تعذّر بدء الاختبار</h2><p>من فضلك تواصل معنا على واتساب لنساعدك.</p>' : '<h2>تعذّر الاتصال</h2><p>تأكد من الإنترنت وحدّث الصفحة. إجاباتك محفوظة.</p>') + '</div>');
+        already ? '<h2>You have already taken the test</h2><p>Your teacher is reviewing it. We will send your result on WhatsApp.</p>' : notallowed ? '<h2>We could not start your test</h2><p>Please press <b>I need help</b> below and we will help.</p>' : '<h2>We could not connect</h2><p>Please check your internet and refresh this page. Your answers are saved.</p>',
+        already ? '<h2>لقد أجريت الاختبار من قبل</h2><p>معلّمك يراجعه الآن وسنرسل لك النتيجة على واتساب.</p>' : notallowed ? '<h2>تعذّر بدء الاختبار</h2><p>من فضلك اضغط «أحتاج مساعدة» في الأسفل لنساعدك.</p>' : '<h2>تعذّر الاتصال</h2><p>تأكد من الإنترنت وحدّث الصفحة. إجاباتك محفوظة.</p>') + '</div>');
       dockOn(false);
     }
   }
@@ -419,6 +419,7 @@
         $("#phase").textContent = "Speak now. · تحدّث الآن."; $("#recTag").hidden = false; $("#fin").disabled = false;
       }
       function stop() { if (stopped) return; stopped = true; stopTimer(); try { recorder.stop(); } catch (e) { upload(); } }
+      S.rec = { active: function () { return !!recorder; }, stop: stop };
       $("#fin").addEventListener("click", stop);
       function fail(m) { stopTimer(); screen('<div class="card"><p>' + esc(m) + '</p></div>'); }
       async function upload() {
@@ -437,7 +438,9 @@
           if (ok) {
             try {
               await rpc("pl_record", { p_token: S.token, p_prompt: p.id, p_slot: p.slot, p_path: path, p_mime: type, p_has_video: S.camera, p_duration_ms: dur });
-              S.st.recorded = (S.st.recorded || []).concat([p.slot]); resolve(); return speakRun();
+              S.st.recorded = (S.st.recorded || []).concat([p.slot]); resolve(); S.rec = null;
+              if (S.finishing) return finish();
+              return speakRun();
             } catch (e) {}
           }
           screen('<div class="card">' + bi('<p>We could not save your answer. Check your internet and try again.</p>', '<p>لم نتمكن من حفظ إجابتك. تحقق من الإنترنت وحاول مرة أخرى.</p>') + '<button class="btn" id="retry" type="button">Try again · حاول مرة أخرى</button></div>');
@@ -448,6 +451,7 @@
   }
   async function finish() {
     stopTimer(); var cam = S.camera; closeStream();
+    screen('<div class="card soft"><p>Submitting your test… · جارٍ تسليم اختبارك…</p></div>');
     try { await rpc("pl_complete", { p_token: S.token, p_camera: cam }); } catch (e) { return setTimeout(finish, 2500); }
     S.st = { status: "submitted", stage: 4 }; flush(); S.noGate = true;
     if (inFs()) { (document.exitFullscreen || document.webkitExitFullscreen).call(document); }
@@ -463,23 +467,55 @@
       '<h1>شكرًا لك!</h1><p>لقد أنهيت الاختبار. سيستمع معلّم إلى تحدّثك ثم يرسل لك نتيجتك والخطة المقترحة على واتساب.</p><p>إذا ضغطت «إنهاء» بالخطأ فاستخدم زر <b>أحتاج مساعدة</b> في الأسفل وأخبرنا.</p>') + '</div>');
   }
 
-  /* ---------- help ---------- */
+  /* ---------- finish and submit early ---------- */
+  $("#finishBtn").addEventListener("click", function () { if (activeTest() && !S.finishing) $("#finishDlg").showModal(); });
+  $("#finishNo").addEventListener("click", function () { $("#finishDlg").close(); });
+  $("#finishYes").addEventListener("click", async function () {
+    $("#finishDlg").close();
+    if (!activeTest() || S.finishing) return;
+    S.finishing = true; $("#finishBtn").hidden = true; $("#stuckBtn").hidden = true;
+    stopAudio(); stopTimer();
+    if (S.st.stage < 4) {
+      // written part: save what is answered, mark the early finish for the reviewer, then submit
+      screen('<div class="card soft"><p>Submitting your test… · جارٍ تسليم اختبارك…</p></div>');
+      for (var i = 0; i < 3; i++) {
+        try { await rpc("pl_skip", { p_token: S.token, p_answers: collectNow(), p_scope: "written" }); break; } catch (e) { await sleep(1500); }
+      }
+      return finish();
+    }
+    // speaking: a recording in progress is stopped and saved first, then the test is submitted
+    if (S.rec && S.rec.active()) { S.rec.stop(); return; }
+    finish();
+  });
+
+  /* ---------- help: messages go to the CLEAR system (Help inbox), not to WhatsApp ---------- */
   var dlg = $("#helpDlg");
   function helpCall(kind, note) {
     return sb.rpc("pl_help", { p_token: S.token || null, p_lead: S.lead || null, p_kind: kind, p_section: S.st ? S.st.section : null, p_note: note || null });
   }
-  $("#helpBtn").addEventListener("click", function () {
-    $("#helpMsg").textContent = ""; $("#waBtn").href = "https://wa.me/" + WA + "?text=" + encodeURIComponent("Hello CLEAR, I need help with the online placement test.");
-    dlg.showModal();
+  function helpErr(r) {
+    if (/too_many/.test((r.error && r.error.message) || "")) return "We have your messages and will contact you soon. · وصلتنا رسائلك وسنتواصل معك قريبًا.";
+    if (!S.token && !S.lead) return "Please open the link we sent you, then try again. · من فضلك افتح الرابط الذي أرسلناه لك ثم حاول مرة أخرى.";
+    return "We could not send this. Check your internet and try again. · تعذّر الإرسال. تأكد من الإنترنت وحاول مرة أخرى.";
+  }
+  $("#helpBtn").addEventListener("click", function () { $("#helpMsg").textContent = ""; dlg.showModal(); });
+  $("#sendBtn").addEventListener("click", async function () {
+    var box = $("#helpTxt"), txt = box.value.trim(), btn = this;
+    if (!txt) { $("#helpMsg").textContent = "Please write your message first. · من فضلك اكتب رسالتك أولًا."; box.focus(); return; }
+    btn.disabled = true; $("#helpMsg").textContent = "Sending… · جارٍ الإرسال…";
+    var r = await helpCall("other", txt);
+    btn.disabled = false;
+    if (r.error) { $("#helpMsg").textContent = helpErr(r); return; }
+    box.value = "";
+    $("#helpMsg").textContent = "Sent. We will get back to you soon. · تم الإرسال، وسنرد عليك قريبًا.";
   });
-  $("#waBtn").addEventListener("click", function () { S.quiet = Date.now() + 30000; helpCall("whatsapp"); });
   $("#cbBtn").addEventListener("click", async function () {
     var r = await helpCall("callback");
-    $("#helpMsg").textContent = r.error ? "Please use WhatsApp. · من فضلك استخدم واتساب." : "Thank you. We will call you back. · شكرًا، سنتصل بك.";
+    $("#helpMsg").textContent = r.error ? helpErr(r) : "Thank you. We will call you back. · شكرًا، سنتصل بك.";
   });
   $("#mistakeBtn").addEventListener("click", async function () {
     var r = await helpCall("submitted_by_mistake");
-    $("#helpMsg").textContent = r.error ? "Please use WhatsApp. · من فضلك استخدم واتساب." : "Noted. We will reopen your test and contact you. · تم التسجيل. سنعيد فتح اختبارك ونتواصل معك.";
+    $("#helpMsg").textContent = r.error ? helpErr(r) : "Noted. We will reopen your test and contact you. · تم التسجيل. سنعيد فتح اختبارك ونتواصل معك.";
   });
   $("#helpClose").addEventListener("click", function () { dlg.close(); });
 

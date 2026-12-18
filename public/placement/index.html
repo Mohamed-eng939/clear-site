@@ -98,7 +98,10 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
 
 <div class="dock" id="dock" hidden>
   <button class="btn secondary" id="helpBtn" type="button">I need help · أحتاج مساعدة</button>
-  <button class="btn secondary" id="stuckBtn" type="button" hidden>I'm stuck · أنا عالق</button>
+  <span class="row" style="gap:8px">
+    <button class="btn secondary" id="stuckBtn" type="button" hidden>I'm stuck · أنا عالق</button>
+    <button class="btn secondary" id="finishBtn" type="button" hidden>Finish and submit · إنهاء وتسليم</button>
+  </span>
 </div>
 
 <div class="gate" id="gate" role="alertdialog" aria-labelledby="gateT">
@@ -111,13 +114,24 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
 
 <dialog id="helpDlg">
   <h2>Need help? · هل تحتاج مساعدة؟</h2>
-  <p>Talk to us on WhatsApp, or ask for a call back. Your test stays open.<br><span class="ar" dir="rtl">تحدّث معنا على واتساب أو اطلب أن نتصل بك. اختبارك يبقى مفتوحًا.</span></p>
+  <p>Write your message and press Send. It goes straight to the CLEAR team, and your test stays open.<br><span class="ar" dir="rtl">اكتب رسالتك واضغط «إرسال». ستصل مباشرةً إلى فريق CLEAR، واختبارك يبقى مفتوحًا.</span></p>
   <div class="row" style="flex-direction:column;align-items:stretch">
-    <a class="btn" id="waBtn" target="_blank" rel="noopener" style="text-decoration:none">WhatsApp · واتساب</a>
+    <label for="helpTxt" class="sr">Your message · رسالتك</label>
+    <textarea id="helpTxt" maxlength="500" rows="4" placeholder="Your message · رسالتك" style="width:100%;font:400 17px/1.5 var(--font-text);padding:12px;border:2px solid var(--line-strong);border-radius:var(--r-md);background:var(--surface);color:var(--ink)"></textarea>
+    <button class="btn" id="sendBtn" type="button">Send · إرسال</button>
     <button class="btn secondary" id="cbBtn" type="button">Call me back · اتصلوا بي</button>
     <button class="btn secondary" id="mistakeBtn" type="button" hidden>I finished by mistake · أنهيت بالخطأ</button>
-    <p id="helpMsg" class="ok" style="margin:0"></p>
+    <p id="helpMsg" class="ok" style="margin:0" role="status"></p>
     <button class="btn quiet" id="helpClose" type="button">Close · إغلاق</button>
+  </div>
+</dialog>
+
+<dialog id="finishDlg">
+  <h2>Finish and submit? · إنهاء وتسليم؟</h2>
+  <p>Your answers so far are saved and sent to your teacher. Questions you have not answered are left out, and you cannot come back to the test.<br><span class="ar" dir="rtl">إجاباتك حتى الآن محفوظة وستُرسل إلى معلّمك. الأسئلة التي لم تُجب عنها لن تُحتسب، ولن تستطيع العودة إلى الاختبار.</span></p>
+  <div class="row" style="flex-direction:column;align-items:stretch">
+    <button class="btn" id="finishYes" type="button">Yes, finish and submit · نعم، إنهاء وتسليم</button>
+    <button class="btn quiet" id="finishNo" type="button">Go back to the test · العودة إلى الاختبار</button>
   </div>
 </dialog>
 
@@ -133,7 +147,7 @@ dialog::backdrop{background:rgba(0,0,0,.55)}
 
 <script src="../app/config.js"></script>
 <script src="../app/vendor/supabase.js"></script>
-<script src="test.js"></script>
+<script src="test.js?v=2"></script>
 <script src="../app/winter.js?v=1"></script>
 </body>
 </html>
