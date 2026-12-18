@@ -1580,7 +1580,36 @@
       return jobs.reduce(function (p, job) { return p.then(function () { return doImport(job); }); }, Promise.resolve());
     }, function () { /* table not there */ });
   }
+  /* a full mock test: encrypted JSON (content, key, cues, examiner clips) plus the listening recording as a separate .enc file */
+  function doImportMock(job) {
+    var sb = A().sb;
+    function openEnc(file) {
+      return fetch(file, { cache: "no-store" }).then(function (r) { if (!r.ok) throw new Error("Import file not found (" + file + ")"); return r.arrayBuffer(); }).then(function (buf) {
+        var u = new Uint8Array(buf), iv = u.slice(0, 12), ct = u.slice(12);
+        return crypto.subtle.importKey("raw", hex2buf(job.key), "AES-GCM", false, ["decrypt"]).then(function (k) { return crypto.subtle.decrypt({ name: "AES-GCM", iv: iv }, k, ct); });
+      });
+    }
+    toast("Importing " + job.name + "…");
+    return openEnc(job.file).then(function (pt) {
+      var B = JSON.parse(new TextDecoder().decode(pt));
+      return sb.from("mt_tests").select("id").eq("code", B.code).maybeSingle().then(function (ex) {
+        if (ex.data) return;
+        var id = uid(), sp = B.c_speaking, up = function (path, blob, mime) { return sb.storage.from("mock-audio").upload(path, blob, { contentType: mime, upsert: true }).then(function (r) { if (r.error) throw new Error(r.error.message); }); };
+        var chain = openEnc(B.audio_file).then(function (a) { return up(id + "/listening.mp3", new Blob([a], { type: "audio/mpeg" }), "audio/mpeg"); });
+        Object.keys(B.clips || {}).forEach(function (k) { chain = chain.then(function () { return up(id + "/clips/" + k + ".mp3", new Blob([b64buf(B.clips[k])], { type: "audio/mpeg" }), "audio/mpeg"); }); });
+        var fix = function (c) { return c ? id + "/" + c : c; };
+        sp.p1.qs.forEach(function (q) { q.clip = fix(q.clip); }); sp.p3.qs.forEach(function (q) { q.clip = fix(q.clip); }); sp.p2.clip = fix(sp.p2.clip);
+        return chain.then(function () {
+          return sb.from("mt_tests").insert({ id: id, code: B.code, title: B.title, status: "draft", c_listening: B.c_listening, c_reading: B.c_reading, c_writing: B.c_writing, c_speaking: sp, audio_path: id + "/listening.mp3", audio_secs: B.audio_secs, cues: B.cues });
+        }).then(function (r1) { if (r1.error) throw new Error(r1.error.message); return sb.from("mt_keys").insert({ test_id: id, key: B.key }); })
+          .then(function (r2) { if (r2.error) throw new Error(r2.error.message); });
+      });
+    }).then(function () { return sb.from("import_jobs").update({ done: true, key: null }).eq("name", job.name); })
+      .then(function () { toast("Imported: " + job.name); if (window.CLEAR_MTA) window.CLEAR_MTA.reload(); })
+      .catch(function (e) { toast("Import failed: " + (e.message || e), true); });
+  }
   function doImport(job) {
+    if (/^mock:/.test(job.name)) return doImportMock(job);
     var sb = A().sb, bucket = sb.storage.from("materials");
     toast("Importing " + job.name + "…");
     /* an encrypted file shipped with the app: first 12 bytes are the IV. Big binaries (video, large files) are separate .enc files named in the bundle ("ext"), same key. */

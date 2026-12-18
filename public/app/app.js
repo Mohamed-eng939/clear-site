@@ -348,6 +348,7 @@
         if (window.CLEAR_TC) { window.CLEAR_TC.reset(); if (me.role === "admin" || me.role === "teacher") window.CLEAR_TC.ensure(); }
         if (window.CLEAR_MK) { window.CLEAR_MK.reset(); window.CLEAR_MK.load(); }
         if (window.CLEAR_EX) window.CLEAR_EX.reset();
+        if (window.CLEAR_MT) window.CLEAR_MT.reset();
         if (window.CLEAR_SL) { window.CLEAR_SL.reset(); window.CLEAR_SL.load(); if (me.role === "admin") window.CLEAR_SL.runImports(); }
         render();
       }).catch(function (e) { toast(e.message, true); renderAuth(e.message); });
@@ -499,7 +500,7 @@
   function shell(inner, current) {
     var admin = me.role === "admin", r = route();
     var nav = admin
-      ? [["today", "Today"], ["students", "Students"], ["teachers", "Staff" + (window.CLEAR_TC && window.CLEAR_TC.badge() ? " (" + window.CLEAR_TC.badge() + ")" : "")], ["clients", "Clients"], ["lessons", "Lessons"], ["academic", "Clear Academic"], ["placement", "Placement"], ["assessments", "Assessment Hub"], ["payments", "Payments"], ["account", "Account"]]
+      ? [["today", "Today"], ["students", "Students"], ["teachers", "Staff" + (window.CLEAR_TC && window.CLEAR_TC.badge() ? " (" + window.CLEAR_TC.badge() + ")" : "")], ["clients", "Clients"], ["lessons", "Lessons"], ["academic", "Clear Academic"], ["placement", "Placement"], ["assessments", "Assessment Hub"], ["mocktests", "Mock tests"], ["payments", "Payments"], ["account", "Account"]]
       : me.role === "teacher" ? [["me", "My teaching"]] : [["me", "My learning"]];
     var subs = subsFor(current, r, inner), title = "";
     var navHtml = nav.map(function (n) {
@@ -525,6 +526,7 @@
     if (!me) return renderAuth();
     var r = route();
     if (r.name === "exam" && window.CLEAR_EX && (me.role === "student" || me.role === "admin")) { root.innerHTML = window.CLEAR_EX.page(r); return; }
+    if (r.name === "mt" && window.CLEAR_MT && (me.role === "student" || me.role === "admin")) { root.innerHTML = window.CLEAR_MT.page(r); return; }
     if (me.role === "teacher" && window.CLEAR_TC) { root.innerHTML = shell(window.CLEAR_TC.portal(), "me"); return; }
     if (me.role !== "admin") { root.innerHTML = shell(r.name === "receipt" && r.a ? viewReceipt(r.a) : viewMe(), "me"); return; }
     var html;
@@ -537,6 +539,7 @@
     else if (r.name === "mock" && window.CLEAR_MK) html = shell(window.CLEAR_MK.view(r.a), "students");
     else if (r.name === "placement" && window.CLEAR_PL) html = shell(window.CLEAR_PL.view(r), "placement");
     else if (r.name === "assessments" && window.CLEAR_AX) html = shell(window.CLEAR_AX.view(r), "assessments");
+    else if (r.name === "mocktests" && window.CLEAR_MTA) html = shell(window.CLEAR_MTA.view(r), "mocktests");
     else if (r.name === "payments") html = shell(viewPayments(), "payments");
     else if (r.name === "account") html = shell(viewAccount(), "account");
     else if (r.name === "receipt" && r.a) html = shell(viewReceipt(r.a), "payments");
@@ -1787,6 +1790,7 @@
     var exHtml = "", exDot = false;
     if (window.CLEAR_EX && !sArg) { window.CLEAR_EX.ensure(); exHtml = window.CLEAR_EX.studentTab(); exDot = window.CLEAR_EX.attention(); }
     else if (window.CLEAR_AX && sArg) { var exPv = window.CLEAR_AX.preview(sArg.id); exHtml = exPv.html; exDot = exPv.dot; }
+    if (window.CLEAR_MT && !sArg) { window.CLEAR_MT.ensure(); var mtH = window.CLEAR_MT.studentTab(); if (mtH) { exHtml += mtH; exDot = exDot || window.CLEAR_MT.attention(); } }
     if (exHtml) tabs.push(["exams", "Exams", 0, exDot]);
     if (reps.length) tabs.push(["reports", "Reports", reps.length, 0]);
     if (pkgs.length || pays.length || owes) tabs.push(["billing", "Package and receipts", 0, owes]);
@@ -2878,6 +2882,8 @@
     if (window.CLEAR_PL && window.CLEAR_PL.click(a, id, v, b)) return;
     if (window.CLEAR_AX && window.CLEAR_AX.click(a, id, v, b)) return;
     if (window.CLEAR_EX && window.CLEAR_EX.click(a, id, v, b)) return;
+    if (window.CLEAR_MT && window.CLEAR_MT.click(a, id, v, b)) return;
+    if (window.CLEAR_MTA && window.CLEAR_MTA.click(a, id, v, b)) return;
     if (window.CLEAR_MK && window.CLEAR_MK.click(a, id, v, b)) return;
     if (window.CLEAR_TC && window.CLEAR_TC.click(a, id, v, b)) return;
     if (window.CLEAR_CL && window.CLEAR_CL.click(a, id, v, b)) return;
