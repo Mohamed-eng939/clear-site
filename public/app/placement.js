@@ -1,5 +1,5 @@
 /* CLEAR app: Placement area. Leads, results, speaking review, feedback reports and the question bank.
-   Plugs into app.js through window.CLEAR_PL. Nothing here deletes data: items and passages are retired, never removed. */
+   Plugs into app.js through window.CLEAR_PL. Enquiries can be deleted by the teacher (pl_delete_leads); items and passages are retired, never removed. */
 (function () {
   "use strict";
   var BANDS = ["pre_a1", "a1_1", "a1_2", "a1_3", "a2", "b1", "b2"];
@@ -9,7 +9,7 @@
   var SEC = { vocab_grammar: "Vocabulary and grammar", reading: "Reading", listening: "Listening" };
   var CRIT = [["fluency", "Fluency"], ["accuracy", "Accuracy"], ["pronunciation", "Pronunciation"], ["range", "Range of language"]];
   var FLAGK = ["tab_hidden", "fullscreen_exit", "window_blur", "copy", "paste", "context_menu"];
-  var P = { loaded: false, loading: false, leads: [], attempts: [], helps: [], evs: [], cfg: null, filter: "all", q: "", d: null,
+  var P = { loaded: false, loading: false, leads: [], attempts: [], helps: [], evs: [], cfg: null, filter: "all", q: "", d: null, sel: null,
             bank: { items: [], passages: [], prompts: [] }, bankLoaded: false, bankTab: "items", bf: { section: "all", band: "all", status: "all", q: "" }, edit: null };
 
   function A() { return window.__clear.api(); }
@@ -102,13 +102,18 @@
     var list = real.filter(function (l) { return (P.filter === "all" || l.status === P.filter) && (!q || (l.full_name + " " + l.phone + " " + (l.src || "")).toLowerCase().indexOf(q) >= 0); });
     var rows = list.map(function (l) {
       var at = lastAttempt(l.id), fl = at ? flagsOf(at.id) : 0, hp = P.helps.filter(function (h) { return h.lead_id === l.id && !h.handled; }).length;
-      return '<button type="button" class="row" data-act="plopen" data-id="' + l.id + '"><span class="l1"><span class="nm">' + E(l.full_name) + "</span>" + pill(LST[l.status] || l.status, l.status === "test_completed" ? "warn" : (l.status === "enrolled" ? "ok" : "")) + "</span>" +
+      var inner = '<span class="l1"><span class="nm">' + E(l.full_name) + "</span>" + pill(LST[l.status] || l.status, l.status === "test_completed" ? "warn" : (l.status === "enrolled" ? "ok" : "")) + "</span>" +
         '<span class="meta">' + E(l.phone) + " · " + (l.path === "online" ? "Online test" : "Meeting") + (l.src ? " · from " + E(l.src) : "") + " · " + E(dt(l.created_at)) + "</span>" +
         '<span class="pills">' + (at && at.band_written ? pill("Written: " + bandName(at.band_written), "ok") : "") + (at && at.status === "submitted" ? pill("Submitted") : (at ? pill("In progress", "warn") : "")) +
-        (fl ? pill(fl + " integrity signal" + (fl > 1 ? "s" : ""), "warn") : "") + (hp ? pill(hp + " help request" + (hp > 1 ? "s" : ""), "warn") : "") + (at && at.submitted_by_mistake ? pill("Finished by mistake", "warn") : "") + "</span></button>";
+        (fl ? pill(fl + " integrity signal" + (fl > 1 ? "s" : ""), "warn") : "") + (hp ? pill(hp + " help request" + (hp > 1 ? "s" : ""), "warn") : "") + (at && at.submitted_by_mistake ? pill("Finished by mistake", "warn") : "") + "</span>";
+      if (!P.sel) return '<button type="button" class="row" data-act="plopen" data-id="' + l.id + '">' + inner + "</button>";
+      var on = P.sel.indexOf(l.id) >= 0;
+      return '<div class="row" style="display:flex;gap:14px;align-items:flex-start' + (on ? ";border-color:var(--ink)" : "") + '"><input type="checkbox" data-act="plpick" data-id="' + l.id + '" aria-label="Select ' + E(l.full_name) + '"' + (on ? " checked" : "") + ' style="margin-top:4px;width:18px;height:18px;flex:none"><div style="flex:1;min-width:0;cursor:pointer" data-act="plpick" data-id="' + l.id + '" data-div="1">' + inner + "</div></div>";
     }).join("");
     return sum + '<div class="tools" style="margin-bottom:12px"><input type="search" id="plq" placeholder="Search name, phone or source" aria-label="Search leads" value="' + E(P.q) + '">' +
-      '<select data-change="plfilter" aria-label="Filter by status">' + optList(LST, P.filter, "All statuses") + "</select></div>" +
+      '<select data-change="plfilter" aria-label="Filter by status">' + optList(LST, P.filter, "All statuses") + "</select>" +
+      (P.sel ? '<button type="button" class="btn sec sm" data-act="plpickall" data-v="' + list.map(function (l) { return l.id; }).join(",") + '">Select all shown (' + list.length + ')</button><button type="button" class="btn sm" data-act="pldelsel"' + (P.sel.length ? "" : " disabled") + ">Delete selected (" + P.sel.length + ')</button><button type="button" class="btn sec sm" data-act="plselend">Cancel</button>'
+        : '<button type="button" class="btn sec sm" data-act="plselstart">Select to delete</button>') + "</div>" +
       (rows ? '<div class="list">' + rows + "</div>" : '<div class="empty"><b>No enquiries here yet</b>Every website form and every online test lands in this list.</div>');
   }
 
@@ -123,7 +128,7 @@
       '<p class="hint">' + (l.program ? E(PROG[l.program] || l.program) : "No program chosen") + (l.package_levels ? ", " + l.package_levels + " level" + (l.package_levels > 1 ? "s" : "") : "") + (l.goal ? " · Goal: " + E(l.goal) : "") + (l.availability ? " · Available: " + E(l.availability) : "") + "</p>" +
       '<p class="hint">Consent: ' + (l.consent_at ? "given " + E(dt(l.consent_at)) : "none") + (l.consent_withdrawn_at ? " · <b>withdrawn " + E(dt(l.consent_withdrawn_at)) + " (exclude from training)</b>" : "") + "</p></div>" +
       '<div class="pills noprint"><a class="btn sm" target="_blank" rel="noopener" href="' + waLink(l.phone, "Hello " + l.full_name.split(" ")[0] + ", this is CLEAR English Academy.") + '">WhatsApp</a>' +
-      (l.student_id ? '<a class="btn sec sm" href="#/students/' + l.student_id + '">Open student</a>' : '<button type="button" class="btn sec sm" data-act="plstudent" data-id="' + l.id + '">Make a student from this</button>') + "</div>" +
+      (l.student_id ? '<a class="btn sec sm" href="#/students/' + l.student_id + '">Open student</a>' : '<button type="button" class="btn sec sm" data-act="plstudent" data-id="' + l.id + '">Make a student from this</button>') + '<button type="button" class="btn sec sm" data-act="pldel" data-id="' + l.id + '">Delete this enquiry</button></div>' +
       '<div class="fields noprint"><div class="f"><label for="lst">Status</label><select id="lst" data-change="plstatus" data-id="' + l.id + '">' + optList(LST, l.status) + "</select></div></div>" +
       '<form data-form="plnote" data-id="' + l.id + '" class="noprint"><div class="f"><label for="pln">Private note</label><textarea id="pln" name="note" rows="2">' + E(l.admin_note || "") + '</textarea></div><div style="margin-top:8px"><button class="btn sm" type="submit">Save note</button></div></form></div>';
     if (!at) return head + '<p class="hint" style="margin-top:14px">' + (l.path === "online" ? "They have not opened the test yet." : "This enquiry chose a meeting, so there is no test to review.") + "</p>";
@@ -312,9 +317,28 @@
     if (a === "plhandled") { api.act(sb.from("placement_help_requests").update({ handled: v === "1" }).eq("id", id), "Updated.").then(function () { var h = byId(P.helps, id); if (h) h.handled = v === "1"; api.render(); }); return true; }
     if (a === "plsent") { api.act(sb.from("placement_leads").update({ status: "report_sent", updated_at: new Date().toISOString() }).eq("id", id), "Marked as sent.").then(function () { var l = byId(P.leads, id); if (l) l.status = "report_sent"; api.render(); }); return true; }
     if (a === "plstudent") { makeStudent(id); return true; }
+    if (a === "plselstart") { P.sel = []; api.render(); return true; }
+    if (a === "plselend") { P.sel = null; api.render(); return true; }
+    if (a === "plpick") { if (!P.sel) return true; var ix = P.sel.indexOf(id); if (ix >= 0) P.sel.splice(ix, 1); else P.sel.push(id); api.render(); return true; }
+    if (a === "plpickall") { P.sel = (v || "").split(",").filter(Boolean); api.render(); return true; }
+    if (a === "pldelsel") { deleteLeads(P.sel || []); return true; }
+    if (a === "pldel") { deleteLeads([id], true); return true; }
     if (a === "plapprove") { approveShown(); return true; }
     if (a === "plmore") { P.bankN = (P.bankN || 40) + 40; api.render(); return true; }
     return false;
+  }
+  function deleteLeads(ids, backToList) {
+    var api = A(), sb = api.sb; if (!ids.length) return;
+    var names = ids.map(function (i) { var l = byId(P.leads, i); return l ? l.full_name : ""; }).filter(Boolean);
+    var what = ids.length === 1 ? "the enquiry from " + (names[0] || "this person") : ids.length + " enquiries (" + names.slice(0, 4).join(", ") + (names.length > 4 ? " and more" : "") + ")";
+    api.ask("Delete " + what + " for good? This removes the test, the answers, the speaking recordings, the feedback and the notes. It cannot be undone. A student already made from an enquiry is kept.", "Delete for good").then(function (ok) {
+      if (!ok) return;
+      sb.rpc("pl_delete_leads", { p_leads: ids }).then(function (r) {
+        var paths = api.unwrap(r) || [];
+        var done = function () { P.sel = null; if (backToList) location.hash = "#/placement"; reloadAll(); api.toast(ids.length === 1 ? "Deleted." : ids.length + " enquiries deleted."); };
+        if (paths.length) sb.storage.from("placement").remove(paths).then(done, done); else done();
+      }, function (e) { api.toast(e.message, true); });
+    });
   }
   function makeStudent(leadId) {
     var api = A(), sb = api.sb, l = byId(P.leads, leadId); if (!l) return;
