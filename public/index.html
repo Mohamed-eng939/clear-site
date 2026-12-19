@@ -148,8 +148,9 @@ section{padding-block:clamp(56px,9vw,96px);scroll-margin-top:64px}
 /* about */
 .about .grid{display:grid;grid-template-columns:minmax(0,200px) minmax(0,1fr);gap:clamp(24px,5vw,56px);align-items:start}
 @media (max-width:640px){.about .grid{grid-template-columns:minmax(0,1fr)}}
-.tile{background:var(--night);border:1px solid var(--line);border-radius:var(--r-lg);aspect-ratio:1;max-width:200px;width:100%;display:grid;place-items:center}
-.tile svg{width:46%;height:auto}
+.tile{max-width:200px;width:100%;display:grid;place-items:center}
+.tile svg{width:70%;height:auto}
+.tile .dot{fill:var(--ink)}
 .about h2{font-size:clamp(28px,4.4vw,40px);line-height:1.15}
 .about p{margin-top:16px;font-size:18px;max-width:36em}
 .chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:20px;padding:0;list-style:none}
@@ -301,7 +302,7 @@ footer .fcol{display:grid;gap:6px}
 </div></div></section>
 
 <section class="soft about" id="about"><div class="wrap"><div class="grid">
-  <div class="tile"><svg xmlns="http://www.w3.org/2000/svg" viewBox="13 4 48 55" aria-hidden="true" focusable="false"><g transform="translate(0 0) scale(1.0)"><path d="M55.32 16.14 A20 20 0 1 0 55.32 41.86" fill="none" stroke="#E63946" stroke-width="6" stroke-linecap="round"/><path d="M23 43 L17 56 L33 49 Z" fill="#E63946" stroke="#E63946" stroke-width="2" stroke-linejoin="round"/><circle cx="40" cy="29" r="4.5" fill="#FFFFFF"/></g></svg></div>
+  <div class="tile"><svg xmlns="http://www.w3.org/2000/svg" viewBox="13 4 48 55" aria-hidden="true" focusable="false"><g transform="translate(0 0) scale(1.0)"><path d="M55.32 16.14 A20 20 0 1 0 55.32 41.86" fill="none" stroke="#E63946" stroke-width="6" stroke-linecap="round"/><path d="M23 43 L17 56 L33 49 Z" fill="#E63946" stroke="#E63946" stroke-width="2" stroke-linejoin="round"/><circle class="dot" cx="40" cy="29" r="4.5"/></g></svg></div>
   <div>
     <div class="label muted">About CLEAR</div>
     <h2 style="margin-top:8px">A team that teaches to one clear standard</h2>
