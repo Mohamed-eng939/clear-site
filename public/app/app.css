@@ -547,7 +547,7 @@ video.axplayer{border-radius:var(--r)}
 .mtfu{border:1.5px solid var(--line-strong);background:transparent;border-radius:var(--r);padding:6px 12px;font:500 13px/1.2 var(--display);cursor:pointer;display:flex;gap:8px;align-items:center;color:var(--ink)}
 .mtfu.cur{border-color:var(--ink);background:var(--soft);cursor:default;flex-wrap:wrap}
 .mtqb{min-width:30px;height:30px;border:1.5px solid var(--line-strong);background:var(--surface);border-radius:4px;cursor:pointer;font:600 13px/1 var(--display);color:var(--ink);padding:0}
-.mtqb.done{background:var(--ink);color:var(--surface);border-color:var(--ink)}
+.mtqb.done{background:var(--soft);color:var(--ink);border-color:var(--ink);box-shadow:inset 0 -4px 0 var(--brand);font-weight:700}
 .mtnavs{margin-left:auto;display:flex;gap:8px}
 .mtwrw{display:flex;flex-direction:column;gap:8px}
 .mtwr{flex:1;min-height:320px;resize:none;font:400 16px/1.6 var(--text);padding:14px}
