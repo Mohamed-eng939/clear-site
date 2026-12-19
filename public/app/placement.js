@@ -334,10 +334,11 @@
     api.ask("Delete " + what + " for good? This removes the test, the answers, the speaking recordings, the feedback and the notes. It cannot be undone. A student already made from an enquiry is kept.", "Delete for good").then(function (ok) {
       if (!ok) return;
       sb.rpc("pl_delete_leads", { p_leads: ids }).then(function (r) {
-        var paths = api.unwrap(r) || [];
+        var paths;
+        try { paths = api.unwrap(r) || []; } catch (e) { api.toast("Could not delete: " + e.message, true); return; }
         var done = function () { P.sel = null; if (backToList) location.hash = "#/placement"; reloadAll(); api.toast(ids.length === 1 ? "Deleted." : ids.length + " enquiries deleted."); };
         if (paths.length) sb.storage.from("placement").remove(paths).then(done, done); else done();
-      }, function (e) { api.toast(e.message, true); });
+      }, function (e) { api.toast("Could not delete: " + e.message, true); });
     });
   }
   function makeStudent(leadId) {
