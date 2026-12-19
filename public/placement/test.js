@@ -333,7 +333,7 @@
       if (playing || S.plays >= plays) return;
       S.plays++; playing = true; btn.disabled = true; info.textContent = S.plays + " / " + plays;
       if (p.audio_path) {
-        S.audio = new Audio(cfg.url + "/storage/v1/object/public/placement-audio/" + p.audio_path);
+        S.audio = new Audio(p.audio_path.indexOf("static/") === 0 ? "/placement/audio/" + p.audio_path.slice(7) : cfg.url + "/storage/v1/object/public/placement-audio/" + p.audio_path);
         S.audio.addEventListener("ended", done); S.audio.addEventListener("error", done);
         S.audio.play().catch(done);
       } else if (p.tts && window.speechSynthesis) {            // staff preview only: no recording uploaded yet
