@@ -297,6 +297,9 @@
     setTimer(function () { return S.itemDl - performance.now(); });
     S.onTick = function () { if (performance.now() >= S.itemDl) commit(); };
   }
+  function paras(t) {                                     // blank line = new paragraph, single line break kept (letters, emails)
+    return String(t || "").split(/\n\s*\n/).map(function (x) { return '<p>' + esc(x.trim()).replace(/\n/g, '<br>') + '</p>'; }).join("");
+  }
   function passageBlock(b) {
     var p = b.passage || {}, listening = b.section === "listening", plays = S.st.plays || 2;
     S.plays = 0; stopAudio();
@@ -304,7 +307,7 @@
     if (listening) {
       head = '<div class="card soft"><div class="row"><button class="btn" id="play" type="button">Play · تشغيل</button><span id="playInfo" class="muted">0 / ' + plays + '</span></div></div>';
     } else {
-      head = '<div class="passage q">' + (p.title ? '<h3>' + esc(p.title) + '</h3>' : '') + '<p>' + esc(p.body) + '</p></div>';
+      head = '<div class="passage q">' + (p.title ? '<h3>' + esc(p.title) + '</h3>' : '') + paras(p.body) + '</div>';
     }
     var qhtml = b.items.map(function (it, i) {
       return '<div class="qblock q" data-id="' + it.id + '"><p class="stem" style="font-size:19px">' + (i + 1) + '. ' + esc(it.stem) + '</p>' + optButtons(it, S.chosen[it.id]) + '</div>';
