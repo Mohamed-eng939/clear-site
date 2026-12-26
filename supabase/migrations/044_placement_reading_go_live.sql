@@ -1,5 +1,5 @@
 -- 044: switch on the harder B1/B2 Reading from 043 and time every Reading text by its length.
--- Apply only after Mohamed says yes.
+-- Applied 26 Dec 2026 on Mohamed's yes.
 -- Reading time = greatest(old band time, words / reading speed + seconds per question).
 begin;
 
